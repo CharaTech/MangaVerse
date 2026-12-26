@@ -1,0 +1,35 @@
+name: Deploy Coming Soon (Surge)
+
+on:
+  push:
+    branches: [coming-soon]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build
+        run: pnpm build
+        env:
+          VITE_WAITLIST_URL: ${{ secrets.SUPABASE_WAITLIST_URL }}
+
+      - name: Deploy to Surge
+        run: npx surge --project ./dist --domain mangaverse.surge.sh
+        env:
+          SURGE_LOGIN: ${{ secrets.SURGE_LOGIN }}
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
