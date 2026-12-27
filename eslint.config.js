@@ -26,6 +26,8 @@ export default tseslint.config(
       '**/build/**',
       'node_modules/**',
       'coverage/**',
+      // Deno edge functions run on Supabase's runtime, not our TS project.
+      'supabase/**',
       'pnpm-lock.yaml',
       'package-lock.json',
     ],

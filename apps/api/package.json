@@ -1,0 +1,19 @@
+{
+  "name": "@mangaverse/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MangaVerse backend API — Express server for manga, auth, and AI orchestration",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16"
+  }
+}

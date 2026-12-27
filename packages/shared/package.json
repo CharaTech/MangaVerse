@@ -1,0 +1,7 @@
+{
+  "name": "@mangaverse/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MangaVerse shared isomorphic code — utilities, types, and chain adapters"
+}

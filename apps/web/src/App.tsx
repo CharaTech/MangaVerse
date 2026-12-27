@@ -2,8 +2,8 @@ import { Stars, Sparkles } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Twitter,
-  Github,
+  X,
+  GitBranch,
   MessageCircle,
   Mail,
   ArrowRight,
@@ -20,6 +20,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import type * as THREE from 'three';
 
 import cyberRonin from './assets/cyber-ronin.png';
 import logoUrl from './assets/logo.png';
@@ -31,9 +32,10 @@ import './index.css';
 /* ------------------------------------------------------------------ */
 /* Waitlist — integrates with Supabase backend                        */
 /* ------------------------------------------------------------------ */
-const WAITLIST_URL = import.meta.env.VITE_WAITLIST_URL;
+const WAITLIST_URL = import.meta.env['VITE_WAITLIST_URL'];
 const SUPABASE_PUBLISHABLE_KEY =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_f29w821nYY1Ziv6UdRzYZA_PvhHlNj5';
+  import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
+  'sb_publishable_f29w821nYY1Ziv6UdRzYZA_PvhHlNj5';
 
 /**
  * Tracks waitlist form state and submits signups to the Supabase edge function.
@@ -855,9 +857,9 @@ function BuiltWith() {
  */
 function Footer() {
   const socials = [
-    { icon: <Twitter size={20} />, label: 'Twitter', href: '#' },
+    { icon: <X size={20} />, label: 'Twitter', href: '#' },
     { icon: <MessageCircle size={20} />, label: 'Discord', href: '#' },
-    { icon: <Github size={20} />, label: 'GitHub', href: '#' },
+    { icon: <GitBranch size={20} />, label: 'GitHub', href: '#' },
     { icon: <Mail size={20} />, label: 'Contact', href: 'mailto:hello@mangaverse.ai' },
   ];
 

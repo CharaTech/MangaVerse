@@ -13,8 +13,8 @@
  * Modularized directories checked (components excluded by policy):
  *   services, lib, utils, types, hooks, store
  *
- * Scans the src/ tree for modularized domain folders so the check works
- * for this single-package project.
+ * Scans every workspace package's src/ tree for modularized domain folders
+ * so the check works across the pnpm workspace layout.
  *
  * Severity: errors (non-zero exit).
  */
@@ -44,14 +44,24 @@ let errorCount = 0;
 let missingSymbolsTotal = 0;
 
 /**
- * Resolves the source root for the single-package project.
+ * Resolves the source roots for every workspace package (apps/* and
+ * packages/*), so modularized folders are found regardless of package.
  *
  * @returns {string[]} Absolute source root paths.
  */
 function resolveRoots() {
-  const root = join(PROJECT_ROOT, 'src');
-  if (existsSync(root) && statSync(root).isDirectory()) return [root];
-  return [];
+  const roots = [];
+  for (const scope of ['apps', 'packages']) {
+    const scopePath = join(PROJECT_ROOT, scope);
+    if (!existsSync(scopePath) || !statSync(scopePath).isDirectory()) continue;
+    for (const entry of readdirSync(scopePath)) {
+      const packageSrc = join(scopePath, entry, 'src');
+      if (existsSync(packageSrc) && statSync(packageSrc).isDirectory()) {
+        roots.push(packageSrc);
+      }
+    }
+  }
+  return roots;
 }
 
 /**

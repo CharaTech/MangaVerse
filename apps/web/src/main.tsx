@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import App from './App';
 import './index.css';
-import App from './App.tsx';
 
 // Mount the React application inside StrictMode on the root element
 createRoot(document.getElementById('root')!).render(
