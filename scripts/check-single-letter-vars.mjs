@@ -3,8 +3,10 @@
  * check-single-letter-vars.mjs
  *
  * Enforces the "no single-letter variable names" standard via ESLint's
- * `id-length` and `no-restricted-syntax` rules. This thin wrapper focuses
- * ESLint on those rules so the check can be run in isolation.
+ * `id-length` and `no-restricted-syntax` rules as configured in
+ * eslint.config.js. CLI `--rule` overrides would replace the configured
+ * banned-name selectors with ESLint defaults, so the configured rules are
+ * used directly.
  *
  * Cross-platform.
  */
@@ -13,21 +15,9 @@ import { spawnSync } from 'child_process';
 
 console.log('\n🔤 Checking for single-letter / meaningless variable names...\n');
 
-const result = spawnSync(
-  'pnpm',
-  [
-    'exec',
-    'eslint',
-    '.',
-    '--max-warnings',
-    '0',
-    '--rule',
-    'id-length: error',
-    '--rule',
-    'no-restricted-syntax: error',
-  ],
-  { stdio: 'inherit' }
-);
+const result = spawnSync('pnpm', ['exec', 'eslint', '.', '--max-warnings', '0'], {
+  stdio: 'inherit',
+});
 
 if (result.status !== 0) {
   console.error(
