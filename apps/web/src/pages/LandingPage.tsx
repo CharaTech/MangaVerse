@@ -1,151 +1,32 @@
-import { Edges, Stars, Sparkles } from '@react-three/drei';
+import { Edges, Sparkles, Stars } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  X,
-  GitBranch,
-  MessageCircle,
-  Mail,
   ArrowRight,
-  Wand2,
   BookOpen,
-  Sparkles as SparklesIcon,
-  Wallet,
-  Cpu,
-  Users,
-  Play,
   ChevronDown,
+  Cpu,
+  GitBranch,
   Layers,
-  Sun,
-  Moon,
+  Mail,
+  MessageCircle,
+  Play,
+  Sparkles as SparklesIcon,
+  Users,
+  Wallet,
+  Wand2,
+  X,
 } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import type * as THREE from 'three';
 
-import cyberRonin from './assets/cyber-ronin.png';
-import logoUrl from './assets/logo.png';
-import sakuraWars from './assets/sakura-wars.png';
-import salarymanX from './assets/salaryman-x.png';
-import voidEater from './assets/void-eater.png';
-import './index.css';
-
-/* ------------------------------------------------------------------ */
-/* Waitlist — integrates with Supabase backend                        */
-/* ------------------------------------------------------------------ */
-const WAITLIST_URL = import.meta.env['VITE_WAITLIST_URL'];
-const SUPABASE_PUBLISHABLE_KEY =
-  import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
-  'sb_publishable_f29w821nYY1Ziv6UdRzYZA_PvhHlNj5';
-
-/**
- * Tracks waitlist form state and submits signups to the Supabase edge function.
- *
- * @returns Email field, status flags, setter, and submit handler.
- */
-const useWaitlistStore = () => {
-  const [email, setEmail] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  /**
-   * Validates the email and posts it to the waitlist endpoint.
-   *
-   * @param event - Native submit event from the waitlist form.
-   */
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!email || !email.includes('@')) {
-      setError('Please enter a valid email');
-      return;
-    }
-    if (!WAITLIST_URL) {
-      setError('Waitlist not configured');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      // POST the email to the Supabase waitlist edge function
-      const res = await fetch(WAITLIST_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-        },
-        body: JSON.stringify({ email, action: 'subscribe' }),
-      });
-      if (!res.ok) {
-        // Read the error payload returned by the edge function
-        const errorBody = await res.json().catch(() => ({}));
-        throw new Error(errorBody.error || 'Submission failed');
-      }
-      setSubmitted(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return { email, setEmail, submitted, error, submit, loading };
-};
-
-/* ------------------------------------------------------------------ */
-/* Theme — light / dark with persistence + system preference          */
-/* ------------------------------------------------------------------ */
-/**
- * Reads the persisted theme, falling back to the OS color-scheme preference.
- *
- * @returns The initial theme: 'dark' or 'light'.
- */
-const getInitialTheme = (): 'dark' | 'light' => {
-  if (typeof window === 'undefined') return 'dark';
-  // Read the theme previously saved by the toggle
-  const saved = localStorage.getItem('mv-theme');
-  if (saved === 'light' || saved === 'dark') return saved;
-  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-};
-
-/**
- * Floating action button that switches between light and dark themes.
- *
- * @param props - Theme state and its persistence setter.
- * @param props.theme - Current theme value.
- * @param props.setTheme - Setter that persists the theme change.
- * @returns The animated theme toggle button.
- */
-function ThemeToggle(props: { theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void }) {
-  /**
-   * Flips the current theme and persists the new choice.
-   */
-  const toggle = () => {
-    const next = props.theme === 'dark' ? 'light' : 'dark';
-    props.setTheme(next);
-    // Mirror the new theme onto the root element for CSS
-    document.documentElement.classList.toggle('light', next === 'light');
-    localStorage.setItem('mv-theme', next);
-  };
-
-  return (
-    <motion.button
-      type="button"
-      onClick={toggle}
-      aria-label={props.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      whileHover={{ scale: 1.08 }}
-      whileTap={{ scale: 0.94 }}
-      className="fixed top-5 right-5 z-50 w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-md border transition-colors"
-      style={{
-        background: props.theme === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(13,13,26,0.10)',
-        borderColor: props.theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(13,13,26,0.15)',
-        color: props.theme === 'dark' ? '#ffffff' : '#0d0d1a',
-      }}
-    >
-      {props.theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-    </motion.button>
-  );
-}
+import cyberRonin from '../assets/cyber-ronin.png';
+import logoUrl from '../assets/logo.png';
+import sakuraWars from '../assets/sakura-wars.png';
+import salarymanX from '../assets/salaryman-x.png';
+import voidEater from '../assets/void-eater.png';
+import { AmbientGlow } from '../components/Decorations';
+import { useWaitlistStore } from '../stores/waitlist';
 
 /* ------------------------------------------------------------------ */
 /* Ambient 3D background (decorative only)                            */
@@ -215,91 +96,6 @@ function FloatingPanel2() {
       <Edges color="#00cec9" transparent opacity={0.35} />
     </mesh>
   );
-}
-
-/* ------------------------------------------------------------------ */
-/* Cursor trail — purple smoke puffs + lightning following the pointer */
-/* ------------------------------------------------------------------ */
-/**
- * Renders the cursor-following smoke puffs and lightning bolt layer.
- *
- * @returns The invisible overlay that hosts the trail elements.
- */
-function CursorTrail() {
-  const layerRef = useRef<HTMLDivElement>(null);
-  const last = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
-
-  useEffect(() => {
-    const layer = layerRef.current;
-    if (!layer) return;
-
-    let frame = 0;
-    /**
-     * Throttles pointer movement and schedules smoke/lightning spawns.
-     *
-     * @param mouseEvent - Latest mouse movement event.
-     */
-    const onMove = (mouseEvent: MouseEvent) => {
-      // Read the timestamp used to throttle spawn frequency
-      const now = performance.now();
-      const prev = last.current;
-      // throttle: spawn at most every ~28ms and only when moved enough
-      const dist = Math.hypot(mouseEvent.clientX - prev.x, mouseEvent.clientY - prev.y);
-      if (now - prev.t < 28 || dist < 6) return;
-      last.current = { x: mouseEvent.clientX, y: mouseEvent.clientY, t: now };
-      // Drop the pending frame so only the latest pointer position spawns
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => spawn(mouseEvent.clientX, mouseEvent.clientY));
-    };
-
-    /**
-     * Spawns a smoke puff and, more often than not, a lightning bolt at the pointer.
-     *
-     * @param posX - Viewport x coordinate of the pointer.
-     * @param posY - Viewport y coordinate of the pointer.
-     */
-    const spawn = (posX: number, posY: number) => {
-      // smoke puff
-      const puff = document.createElement('span');
-      puff.className = 'cursor-puff';
-      puff.style.left = `${posX}px`;
-      puff.style.top = `${posY}px`;
-      const puffSize = 14 + Math.random() * 22;
-      puff.style.width = `${puffSize}px`;
-      puff.style.height = `${puffSize}px`;
-      // Attach the puff to the cursor trail layer
-      layer.appendChild(puff);
-      // Remove the puff once its fade-out animation finishes
-      puff.addEventListener('animationend', () => puff.remove());
-
-      // occasional lightning bolt
-      if (Math.random() < 0.45) {
-        // Create the lightning bolt element
-        const bolt = document.createElement('span');
-        bolt.className = 'cursor-bolt';
-        bolt.style.left = `${posX}px`;
-        bolt.style.top = `${posY}px`;
-        const boltHeight = 18 + Math.random() * 26;
-        bolt.style.height = `${boltHeight}px`;
-        bolt.style.setProperty('--r', `${-25 + Math.random() * 50}deg`);
-        // Attach the bolt to the cursor trail layer
-        layer.appendChild(bolt);
-        // Remove the bolt once its flash animation finishes
-        bolt.addEventListener('animationend', () => bolt.remove());
-      }
-    };
-
-    // Start tracking pointer movement to drive the trail
-    window.addEventListener('mousemove', onMove);
-    return () => {
-      // Stop tracking pointer movement on unmount
-      window.removeEventListener('mousemove', onMove);
-      // Cancel any animation frame still in flight
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  return <div ref={layerRef} className="cursor-trail-layer" aria-hidden />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -492,8 +288,8 @@ function Hero() {
           className="relative z-10 glass-card rounded-2xl p-8 text-center"
         >
           <SparklesIcon className="w-10 h-10 text-secondary mx-auto mb-3" />
-          <h3 className="text-2xl font-heading mb-1 heading-crimson">You're on the list!</h3>
-          <p className="text-gray-400">We'll notify you when we launch.</p>
+          <h3 className="text-2xl font-heading mb-1 heading-crimson">You&apos;re on the list!</h3>
+          <p className="text-gray-400">We&apos;ll notify you when we launch.</p>
         </motion.div>
       )}
 
@@ -506,6 +302,41 @@ function Hero() {
         <ChevronDown size={24} />
       </motion.div>
     </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Section header                                                     */
+/* ------------------------------------------------------------------ */
+/**
+ * Centered section heading with optional divider line.
+ *
+ * @param root0 - Section heading props.
+ * @param root0.title - Main heading text.
+ * @param root0.subtitle - Supporting line beneath the heading.
+ * @param root0.showDivider - Whether to render the divider bar.
+ * @returns The animated section header block.
+ */
+function SectionTitle({
+  title,
+  subtitle,
+  showDivider = true,
+}: {
+  title: string;
+  subtitle: string;
+  showDivider?: boolean;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      className="text-center"
+    >
+      <h2 className="text-4xl md:text-5xl font-heading mb-3 heading-crimson">{title}</h2>
+      <p className="text-gray-400 max-w-xl mx-auto">{subtitle}</p>
+      {showDivider && <div className="section-divider" />}
+    </motion.div>
   );
 }
 
@@ -746,41 +577,6 @@ function SampleManga() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Section header                                                     */
-/* ------------------------------------------------------------------ */
-/**
- * Centered section heading with optional divider line.
- *
- * @param root0 - Section heading props.
- * @param root0.title - Main heading text.
- * @param root0.subtitle - Supporting line beneath the heading.
- * @param root0.showDivider - Whether to render the divider bar.
- * @returns The animated section header block.
- */
-function SectionTitle({
-  title,
-  subtitle,
-  showDivider = true,
-}: {
-  title: string;
-  subtitle: string;
-  showDivider?: boolean;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      className="text-center"
-    >
-      <h2 className="text-4xl md:text-5xl font-heading mb-3 heading-crimson">{title}</h2>
-      <p className="text-gray-400 max-w-xl mx-auto">{subtitle}</p>
-      {showDivider && <div className="section-divider" />}
-    </motion.div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Built with — horizontally scrollable tech stack                    */
 /* ------------------------------------------------------------------ */
 /**
@@ -888,65 +684,39 @@ function Footer() {
 }
 
 /* ------------------------------------------------------------------ */
-/* App                                                                 */
+/* Landing page composition                                          */
 /* ------------------------------------------------------------------ */
 /**
- * Root component: theme persistence, intro sequence, and page composition.
+ * The marketing landing route: Arise intro, hero waitlist capture,
+ * journeys, features, gallery, stack strip, and footer.
  *
- * @returns The full landing page tree.
+ * @returns The landing page.
  */
-function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
-  const [introDone, setIntroDone] = useState(false);
-
-  useEffect(() => {
-    // Keep the root element's light class in sync with the theme state
-    document.documentElement.classList.toggle('light', theme === 'light');
-
-    // Swap favicon to match theme. Browsers cache favicons by href, so we
-    // recreate the <link> element (with a cache-busting query) to force a reload.
-    const href =
-      (theme === 'light' ? '/favicon-light-32.png' : '/favicon-32.png') + '?t=' + Date.now();
-    const oldLink = document.getElementById('favicon'); // locate the current favicon link
-    const link = document.createElement('link');
-    link.id = 'favicon';
-    link.rel = 'icon';
-    link.type = 'image/png';
-    link.href = href;
-    if (oldLink && oldLink.parentNode) {
-      // Swap the old link for the cache-busted one
-      oldLink.parentNode.replaceChild(link, oldLink);
-    } else {
-      // First load: add the favicon link to the document head
-      document.head.appendChild(link);
+export function LandingPage() {
+  // The Arise intro plays once per browser session
+  const [introDone, setIntroDone] = useState(() => {
+    try {
+      // Skip the intro when a session already played it
+      return sessionStorage.getItem('mv-intro') === 'seen';
+    } catch {
+      return false;
     }
-  }, [theme]);
+  });
+
+  /**
+   * Marks the intro as played and unmounts the overlay.
+   */
+  const completeIntro = () => {
+    // Remember the intro so client-side revisits skip it
+    sessionStorage.setItem('mv-intro', 'seen');
+    setIntroDone(true);
+  };
 
   return (
-    <div className={`bg-gradient-hero min-h-screen ${theme === 'light' ? 'light' : ''}`}>
-      <ThemeToggle theme={theme} setTheme={setTheme} />
+    <div className="bg-gradient-hero">
+      <AnimatePresence>{!introDone && <IntroOverlay onComplete={completeIntro} />}</AnimatePresence>
 
-      <AnimatePresence>
-        {!introDone && <IntroOverlay onComplete={() => setIntroDone(true)} />}
-      </AnimatePresence>
-
-      <CursorTrail />
-      {/* Subtle crimson red and electric blue glow effects */}
-      <div className="fixed top-0 left-0 w-64 h-64 bg-red-600/10 rounded-full blur-[80px] animate-crimson-glow pointer-events-none" />
-      <div className="fixed bottom-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] animate-electric-blue-glow pointer-events-none" />
-
-      {/* Parallax manga panels */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="parallax-panel" />
-        <div className="parallax-panel" />
-        <div className="parallax-panel" />
-        <div className="parallax-panel" />
-      </div>
-
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[128px]" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-secondary/20 rounded-full blur-[128px]" />
-      </div>
+      <AmbientGlow />
 
       <Hero />
       <Journeys />
@@ -957,5 +727,3 @@ function App() {
     </div>
   );
 }
-
-export default App;
