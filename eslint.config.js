@@ -200,6 +200,14 @@ export default tseslint.config(
     },
   },
 
+  // ===== Browser-context code inside Node scripts (page.evaluate) =====
+  {
+    files: ['scripts/screenshot.mjs'],
+    languageOptions: {
+      globals: { ...globals.browser },
+    },
+  },
+
   // ===== Test files (relaxed) =====
   {
     files: [
