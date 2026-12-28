@@ -1,4 +1,4 @@
-import { Stars, Sparkles } from '@react-three/drei';
+import { Edges, Stars, Sparkles } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -171,7 +171,7 @@ function AmbientScene() {
 /* Floating manga panel mesh for parallax effect                      */
 /* ------------------------------------------------------------------ */
 /**
- * Wireframe manga panel that drifts gently to add depth behind the hero.
+ * Faint glass manga panel that drifts gently to add depth behind the hero.
  *
  * @returns A slowly rotating 3D panel mesh.
  */
@@ -186,13 +186,8 @@ function FloatingPanel() {
   return (
     <mesh ref={ref} position={[-6, -2, -5]} rotation={[0.3, 0.5, 0]}>
       <boxGeometry args={[1.2, 1.8, 0.05]} />
-      <meshStandardMaterial
-        color="rgba(108, 92, 231, 0.15)"
-        emissive="rgba(108, 92, 231, 0.3)"
-        transparent
-        opacity={0.4}
-        wireframe
-      />
+      <meshStandardMaterial color="#6c5ce7" transparent opacity={0.05} />
+      <Edges color="#6c5ce7" transparent opacity={0.4} />
     </mesh>
   );
 }
@@ -201,7 +196,7 @@ function FloatingPanel() {
 /* Floating manga panel mesh for parallax effect (2)                 */
 /* ------------------------------------------------------------------ */
 /**
- * Second wireframe panel offset from the first for parallax balance.
+ * Second glass panel offset from the first for parallax balance.
  *
  * @returns A counter-drifting 3D panel mesh.
  */
@@ -216,13 +211,8 @@ function FloatingPanel2() {
   return (
     <mesh ref={ref} position={[5, 1, -6]} rotation={[-0.2, -0.4, 0]}>
       <boxGeometry args={[1, 1.4, 0.05]} />
-      <meshStandardMaterial
-        color="rgba(0, 206, 201, 0.15)"
-        emissive="rgba(0, 206, 201, 0.3)"
-        transparent
-        opacity={0.3}
-        wireframe
-      />
+      <meshStandardMaterial color="#00cec9" transparent opacity={0.05} />
+      <Edges color="#00cec9" transparent opacity={0.35} />
     </mesh>
   );
 }
@@ -480,7 +470,7 @@ function Hero() {
               disabled={loading}
               whileHover={{ scale: loading ? 1 : 1.03 }}
               whileTap={{ scale: loading ? 1 : 0.97 }}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-secondary to-cyan-500 font-semibold text-white flex items-center justify-center gap-2 electric-effect ripple shadow-[0_0_20px_rgba(0,206,201,0.5)]"
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-secondary to-cyan-500 font-semibold text-white flex items-center justify-center gap-2 electric-effect ripple shadow-[0_0_20px_rgba(0,206,201,0.5)] shrink-0 whitespace-nowrap"
             >
               {loading ? (
                 'Submitting...'
@@ -707,7 +697,7 @@ function SampleManga() {
           title="Sample Manga"
           subtitle="AI-generated concepts showcasing what creators can build on MangaVerse"
         />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-6 mt-12">
           {samples.map((sample, i) => (
             <motion.div
               key={i}
