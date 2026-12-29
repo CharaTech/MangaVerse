@@ -10,21 +10,23 @@
 
 ## 1. PROJECT VISION
 
-**MangaVerse** is a revolutionary Web3-powered manga creation and consumption platform that bridges the gap between traditional manga artistry and cutting-edge AI technology. The platform empowers manga artists with AI-assisted character generation, scene creation, and intelligent animations while providing readers with immersive, interactive reading experiences.
+**MangaVerse** is a transformational manga art studio that **evolves on its own** — a workspace that learns from creator actions to sharpen style, pacing, and motion over time. The shipped focus is the studio/reader experience; AI assistance and blockchain ownership are **roadmap capabilities** (adapter-backed), not shipped features.
 
 ### Core Value Proposition
 
-- **For Artists:** AI-powered character creation, reusable asset library, cloud collaboration, and monetization through blockchain
-- **For Readers:** Interactive manga reading with one-click page animations, sound effects, and immersive storytelling
-- **For the Ecosystem:** Decentralized ownership, creator royalties, and community governance
+- **For Artists:** An evolving studio for character/page creation, reusable assets, collaboration, and (roadmap) AI-assisted workflows
+- **For Readers:** Immersive manga reading with camera-pan/motion (roadmap) and community features
+- **For the Ecosystem:** (Roadmap) verifiable ownership, creator royalties, and community governance once the core studio is real
 
 ---
 
 ## 2. CORE FEATURES
 
+> **Status note:** Sections below describe the product direction. Items marked **(roadmap)** are not shipped in P0.
+
 ### 2.1 Manga Studio (Artist Tools)
 
-#### AI Character Generation
+#### AI Character Generation (roadmap)
 
 - Natural language prompts to generate manga characters
 - Style customization (shonen, shoujo, seinen, etc.)
@@ -76,9 +78,9 @@
 - Sound-reactive panels
 - AR (Augmented Reality) manga panels
 
-### 2.3 Blockchain Integration
+### 2.3 Blockchain Integration (roadmap)
 
-#### Web3 Features
+#### Web3 Features (roadmap)
 
 - **Creator Credentials:** NFT-based artist verification
 - **Content Provenance:** Immutable authorship records

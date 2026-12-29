@@ -10,8 +10,11 @@
 
 This document defines a **dependency-ordered, test-driven roadmap** from zero to production. Each level has explicit **Entry Criteria**, **Exit Criteria**, and **Key Deliverables**.
 
+**Vision anchor:** MangaVerse is a transformational manga art studio that evolves on its own — the studio is the product; AI/blockchain are roadmap capabilities behind adapters.
+
 **Related Documentation:**
 
+- [Evolving Studio Roadmap (visual)](./MangaVerse_Evolving_Studio_Roadmap.md) — NOW/NEXT/LATER mermaid plan + evolution loop
 - [Technical Blueprint](./MangaVerse_Technical_Blueprint.md) — Detailed implementation specs
 - [Tech Stack Roadmap](./MangaVerse_TechStack_Roadmap.md) — Dependencies and versions
 - [Project Briefing](./MangaVerse_Project_Briefing.md) — Vision and business context
