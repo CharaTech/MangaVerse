@@ -18,15 +18,20 @@ model User {
 }
 
 model Project {
-  id        String            @id @default(cuid())
-  ownerId   String
-  owner     User              @relation(fields: [ownerId], references: [id])
-  title     String
-  premise   String            @default("")
-  style     String            @default("ink")
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
-  signals   EvolutionSignal[]
+  id               String            @id @default(cuid())
+  ownerId          String
+  owner            User              @relation(fields: [ownerId], references: [id])
+  title            String
+  premise          String            @default("")
+  style            String            @default("ink")
+  // Blockchain-ready provenance seam (not on-chain until wired)
+  contentHash      String?
+  provenanceStatus String            @default("local") // local | hashed | anchored | minted
+  chainId          String?
+  tokenId          String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  signals          EvolutionSignal[]
 }
 
 model EvolutionSignal {
