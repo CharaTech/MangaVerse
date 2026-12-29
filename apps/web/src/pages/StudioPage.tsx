@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Brush, LayoutGrid, Play, Sparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
+import { useSessionStore } from '../stores/session';
 import { useStudioStore } from '../stores/studio';
 
 /** A studio tool entry: rail button metadata plus its empty-state copy. */
@@ -61,6 +62,7 @@ export function StudioPage() {
   const evolutionCycles = useStudioStore((state) => state.evolutionCycles);
   const setActiveTool = useStudioStore((state) => state.setActiveTool);
   const recordEvolution = useStudioStore((state) => state.recordEvolution);
+  const user = useSessionStore((state) => state.user);
   const tool = TOOLS.find((entry) => entry.id === activeTool) ?? TOOLS[0]!;
 
   return (
@@ -140,6 +142,20 @@ export function StudioPage() {
           <p className="text-gray-600 text-[11px] mt-3 leading-relaxed">
             Every cycle signals feedback the studio will learn from as the workspace grows.
           </p>
+
+          <div className="mt-6 pt-4 border-t border-white/10">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-gray-500 mb-2">Identity</p>
+            {user ? (
+              <>
+                <p className="text-sm text-white">{user.displayName}</p>
+                <p className="text-xs text-gray-500 break-all">{user.email}</p>
+              </>
+            ) : (
+              <p className="text-xs text-gray-500">
+                Sign in to bind creations to your studio identity (P0 API connected).
+              </p>
+            )}
+          </div>
         </aside>
       </div>
     </div>

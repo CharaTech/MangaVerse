@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import logoUrl from '../assets/logo.png';
+import { useSessionStore } from '../stores/session';
 
+import { AuthDialog } from './AuthDialog';
 import { CursorTrail } from './Decorations';
 
 /**
@@ -52,6 +54,15 @@ function useScrollTrail() {
 export function AppShell({ children }: { children: ReactNode }) {
   // Wire up the scroll-driven smoke trail
   useScrollTrail();
+  const [authOpen, setAuthOpen] = useState(false);
+  const user = useSessionStore((state) => state.user);
+  const restore = useSessionStore((state) => state.restore);
+  const logout = useSessionStore((state) => state.logout);
+
+  useEffect(() => {
+    // Restore a persisted session once on mount
+    void restore();
+  }, [restore]);
 
   return (
     <div className="min-h-screen text-white font-body flex flex-col">
@@ -68,16 +79,39 @@ export function AppShell({ children }: { children: ReactNode }) {
             Manga<span className="text-brand-gradient">Verse</span>
           </span>
         </Link>
-        <Link
-          to="/studio"
-          className="text-xs uppercase tracking-[0.25em] text-secondary hover:opacity-70
-                   transition-opacity hidden sm:block"
-        >
-          Open Studio →
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            to="/studio"
+            className="text-xs uppercase tracking-[0.25em] text-secondary hover:opacity-70
+                     transition-opacity hidden sm:block"
+          >
+            Open Studio →
+          </Link>
+          {user ? (
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-gray-400 hidden sm:block">{user.displayName}</span>
+              <button
+                type="button"
+                onClick={logout}
+                className="px-3 py-1.5 rounded-lg border border-white/10 text-xs text-gray-300 hover:text-white"
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-secondary/15 border border-secondary/30 text-xs text-secondary font-semibold"
+            >
+              Sign in
+            </button>
+          )}
+        </div>
       </header>
 
       <main className="flex-1 pt-16">{children}</main>
+      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }
