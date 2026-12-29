@@ -81,3 +81,8 @@ test-results/
 tmp/*
 !tmp/PROGRESS.md
 *.tmp
+
+# ===================== Local data =====================
+data/
+*.db
+*.db-*

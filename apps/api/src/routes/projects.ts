@@ -2,11 +2,11 @@ import type { Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import type { ProjectStore } from '../app.js';
 import type { ApiConfig } from '../config.js';
 import { badRequest, unauthorized } from '../errors.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import type { AuthenticatedRequest } from '../middleware/require-auth.js';
-import type { InMemoryProjectStore } from '../services/project-store.js';
 
 /** Request body schema for creating a project. */
 const createProjectSchema = z.object({
@@ -28,7 +28,7 @@ const createSignalSchema = z.object({
  * @param projects - Project store used for persistence.
  * @returns The configured projects router.
  */
-export function createProjectsRouter(config: ApiConfig, projects: InMemoryProjectStore): Router {
+export function createProjectsRouter(config: ApiConfig, projects: ProjectStore): Router {
   // Create an isolated router for project endpoints
   const router = Router();
   // Require authentication for all project routes

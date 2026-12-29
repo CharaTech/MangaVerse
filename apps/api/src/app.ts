@@ -8,17 +8,103 @@ import { errorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
 import { createProjectsRouter } from './routes/projects.js';
-import { InMemoryProjectStore } from './services/project-store.js';
-import { InMemoryUserStore } from './services/user-store.js';
+import {
+  InMemoryProjectStore,
+  type EvolutionSignalRecord,
+  type ProjectRecord,
+} from './services/project-store.js';
+import { InMemoryUserStore, type UserRecord } from './services/user-store.js';
+
+/** User store shape required by the app. */
+export interface UserStore {
+  /**
+   * Finds a user by email.
+   *
+   * @param email - Email address.
+   * @returns The matching user or null.
+   */
+  findByEmail: (email: string) => UserRecord | null;
+  /**
+   * Creates a user record.
+   *
+   * @param input - User fields.
+   * @param input.email - Email address.
+   * @param input.displayName - Public display name.
+   * @param input.passwordHash - Pre-hashed password.
+   * @returns The created user.
+   */
+  create: (input: { email: string; displayName: string; passwordHash: string }) => UserRecord;
+  /**
+   * Returns the number of stored users.
+   *
+   * @returns The user count.
+   */
+  size: () => number;
+}
+
+/** Project store shape required by the app. */
+export interface ProjectStore {
+  /**
+   * Creates a project.
+   *
+   * @param input - Project fields.
+   * @param input.ownerId - Owner user id.
+   * @param input.title - Project title.
+   * @param input.premise - Short premise.
+   * @param input.style - Style direction.
+   * @returns The created project.
+   */
+  create: (input: {
+    ownerId: string;
+    title: string;
+    premise: string;
+    style: string;
+  }) => ProjectRecord;
+  /**
+   * Lists projects by owner.
+   *
+   * @param ownerId - Owner user id.
+   * @returns The owner's projects.
+   */
+  listByOwner: (ownerId: string) => ProjectRecord[];
+  /**
+   * Finds a project by id.
+   *
+   * @param projectId - Project id.
+   * @returns The project or null.
+   */
+  findById: (projectId: string) => ProjectRecord | null;
+  /**
+   * Appends an evolution signal.
+   *
+   * @param input - Signal fields.
+   * @param input.projectId - Project id.
+   * @param input.kind - Signal kind.
+   * @param input.note - Human-readable note.
+   * @returns The created signal or null.
+   */
+  addSignal: (input: {
+    projectId: string;
+    kind: string;
+    note: string;
+  }) => EvolutionSignalRecord | null;
+  /**
+   * Lists signals for a project.
+   *
+   * @param projectId - Project id.
+   * @returns The project's signals.
+   */
+  listSignals: (projectId: string) => EvolutionSignalRecord[];
+}
 
 /** Dependencies that can be injected when creating the app (useful for tests). */
 export interface AppDependencies {
   /** Runtime configuration. */
   config?: ApiConfig;
   /** User store implementation. */
-  users?: InMemoryUserStore;
+  users?: UserStore;
   /** Project store implementation. */
-  projects?: InMemoryProjectStore;
+  projects?: ProjectStore;
 }
 
 /**

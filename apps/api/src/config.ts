@@ -13,6 +13,8 @@ export interface ApiConfig {
   jwtExpiresInSeconds: number;
   /** Allowed CORS origin, or '*' for any origin. */
   corsOrigin: string;
+  /** SQLite database file path (or ':memory:'). */
+  databasePath: string;
 }
 
 /**
@@ -31,6 +33,8 @@ export function loadConfig(): ApiConfig {
   const jwtExpiresInSeconds = Number(process.env['JWT_EXPIRES_IN_SECONDS'] ?? 3600);
   // Resolve the allowed browser origin for CORS
   const corsOrigin = process.env['CORS_ORIGIN'] ?? '*';
+  // Resolve the SQLite database path for local persistence
+  const databasePath = process.env['DATABASE_PATH'] ?? 'data/mangaverse.db';
 
-  return { port, nodeEnv, jwtSecret, jwtExpiresInSeconds, corsOrigin };
+  return { port, nodeEnv, jwtSecret, jwtExpiresInSeconds, corsOrigin, databasePath };
 }

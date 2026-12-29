@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import type { UserStore } from '../app.js';
 import type { ApiConfig } from '../config.js';
 import { AppError, badRequest, conflict, unauthorized } from '../errors.js';
 import {
@@ -10,7 +11,7 @@ import {
   verifyAccessToken,
   verifyPassword,
 } from '../services/auth.js';
-import { InMemoryUserStore, toPublicUser } from '../services/user-store.js';
+import { toPublicUser } from '../services/user-store.js';
 
 /** Request body schema for registration. */
 const registerSchema = z.object({
@@ -26,14 +27,13 @@ const loginSchema = z.object({
 });
 
 /**
- * Builds the auth router (register/login/me) backed by an in-memory store.
- * Swap the store for a DB repository when Level 1 persistence lands.
+ * Builds the auth router (register/login/me).
  *
  * @param config - Runtime configuration for token signing.
  * @param users - User store used for persistence.
  * @returns The configured auth router.
  */
-export function createAuthRouter(config: ApiConfig, users: InMemoryUserStore): Router {
+export function createAuthRouter(config: ApiConfig, users: UserStore): Router {
   // Create an isolated router for auth endpoints
   const router = Router();
 
