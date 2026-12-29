@@ -83,4 +83,24 @@ describe('project routes', () => {
     const response = await request(app).get('/api/v1.0/projects');
     expect(response.status).toBe(401);
   });
+
+  it('hashes project provenance locally', async () => {
+    const { app, auth } = await makeAuthed();
+    // Create a project
+    const created = await request(app)
+      .post('/api/v1.0/projects')
+      .set('Authorization', auth)
+      .send({ title: 'Provenance Test', premise: 'p', style: 'ink' });
+    const projectId = created.body.project.id as string;
+
+    // Hash provenance
+    const hashed = await request(app)
+      .post(`/api/v1.0/projects/${projectId}/provenance/hash`)
+      .set('Authorization', auth)
+      .send({});
+
+    expect(hashed.status).toBe(200);
+    expect(hashed.body.project.provenanceStatus).toBe('hashed');
+    expect(hashed.body.project.contentHash).toMatch(/^[a-f0-9]{64}$/);
+  });
 });

@@ -40,6 +40,10 @@ function mapProject(row: ProjectRow): ProjectRecord {
     title: row.title,
     premise: row.premise,
     style: row.style,
+    contentHash: row.content_hash,
+    provenanceStatus: row.provenance_status as ProjectRecord['provenanceStatus'],
+    chainId: row.chain_id,
+    tokenId: row.token_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -96,6 +100,10 @@ export class SqliteProjectStore {
       title: input.title.trim(),
       premise: input.premise.trim(),
       style: input.style.trim(),
+      contentHash: null,
+      provenanceStatus: 'local',
+      chainId: null,
+      tokenId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -103,7 +111,7 @@ export class SqliteProjectStore {
     this.database
       .prepare(
         `INSERT INTO projects (id, owner_id, title, premise, style, content_hash, provenance_status, chain_id, token_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, 'local', NULL, NULL, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         project.id,
@@ -111,6 +119,10 @@ export class SqliteProjectStore {
         project.title,
         project.premise,
         project.style,
+        project.contentHash,
+        project.provenanceStatus,
+        project.chainId,
+        project.tokenId,
         project.createdAt,
         project.updatedAt
       );
@@ -205,5 +217,50 @@ export class SqliteProjectStore {
       )
       .all(projectId) as unknown as SignalRow[];
     return rows.map(mapSignal);
+  }
+
+  /**
+   * Updates a project's provenance metadata.
+   *
+   * @param projectId - Project id.
+   * @param provenance - Provenance fields to set.
+   * @param provenance.contentHash
+   * @param provenance.provenanceStatus
+   * @param provenance.chainId
+   * @param provenance.tokenId
+   * @returns The updated project, or null.
+   */
+  setProvenance(
+    projectId: string,
+    provenance: {
+      contentHash: string | null;
+      provenanceStatus: ProjectRecord['provenanceStatus'];
+      chainId: string | null;
+      tokenId: string | null;
+    }
+  ): ProjectRecord | null {
+    // Resolve the project
+    const project = this.findById(projectId);
+    if (!project) {
+      return null;
+    }
+    // Update provenance metadata
+    const updatedAt = new Date().toISOString();
+    // Persist provenance fields
+    this.database
+      .prepare(
+        `UPDATE projects
+         SET content_hash = ?, provenance_status = ?, chain_id = ?, token_id = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        provenance.contentHash,
+        provenance.provenanceStatus,
+        provenance.chainId,
+        provenance.tokenId,
+        updatedAt,
+        projectId
+      );
+    return this.findById(projectId);
   }
 }

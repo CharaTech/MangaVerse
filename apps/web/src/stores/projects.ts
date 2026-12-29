@@ -14,6 +14,10 @@ export interface StudioProject {
   premise: string;
   /** Visual/style direction. */
   style: string;
+  /** Content hash for provenance, when computed. */
+  contentHash?: string | null;
+  /** Provenance lifecycle status. */
+  provenanceStatus?: 'local' | 'hashed' | 'anchored' | 'minted';
   /** ISO creation timestamp. */
   createdAt: string;
   /** ISO last-update timestamp. */
@@ -79,6 +83,12 @@ interface ProjectsState {
    * @param input.note - Note.
    */
   recordSignal: (token: string, input: { kind: string; note: string }) => Promise<void>;
+  /**
+   * Hashes provenance for the active project (local, no chain write).
+   *
+   * @param token - Access token.
+   */
+  hashProvenance: (token: string) => Promise<void>;
   /** Clears local project state (on sign-out). */
   clear: () => void;
 }
@@ -132,8 +142,13 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
         `/api/v1.0/projects/${projectId}`,
         { headers: { authorization: `Bearer ${token}` } }
       );
-      // Publish the loaded signals
-      set({ signals: response.signals });
+      // Publish the loaded signals and refresh project metadata
+      set((state) => ({
+        signals: response.signals,
+        projects: state.projects.map((project) =>
+          project.id === response.project.id ? response.project : project
+        ),
+      }));
     } catch {
       // Keep the selection but leave signals empty on failure
       set({ signals: [] });
@@ -159,6 +174,29 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
       set((state) => ({ signals: [response.signal, ...state.signals] }));
     } catch {
       // Ignore signal persistence failures; local evolution count still advanced
+      return;
+    }
+  },
+
+  hashProvenance: async (token) => {
+    const projectId = get().activeProjectId;
+    if (!projectId) {
+      return;
+    }
+    try {
+      // Hash provenance locally through the API (no chain write)
+      const response = await apiRequest<{ project: StudioProject }>(
+        `/api/v1.0/projects/${projectId}/provenance/hash`,
+        { method: 'POST', headers: { authorization: `Bearer ${token}` } }
+      );
+      // Update the active project in local state
+      set((state) => ({
+        projects: state.projects.map((project) =>
+          project.id === response.project.id ? response.project : project
+        ),
+      }));
+    } catch {
+      // Ignore provenance failures in UI
       return;
     }
   },

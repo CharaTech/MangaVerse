@@ -74,6 +74,7 @@ export function StudioPage() {
   const createProject = useProjectsStore((state) => state.createProject);
   const selectProject = useProjectsStore((state) => state.selectProject);
   const recordSignal = useProjectsStore((state) => state.recordSignal);
+  const hashProvenance = useProjectsStore((state) => state.hashProvenance);
   const clearProjects = useProjectsStore((state) => state.clear);
   const [title, setTitle] = useState('');
   const tool = TOOLS.find((entry) => entry.id === activeTool) ?? TOOLS[0]!;
@@ -256,9 +257,39 @@ export function StudioPage() {
                   )}
                 </div>
                 {activeProjectId && (
-                  <p className="text-[11px] text-gray-500 mt-3">
-                    {signals.length} evolution signal{signals.length === 1 ? '' : 's'} saved
-                  </p>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-[11px] text-gray-500">
+                      {signals.length} evolution signal{signals.length === 1 ? '' : 's'} saved
+                    </p>
+                    {(() => {
+                      const active = projects.find((project) => project.id === activeProjectId);
+                      const status = active?.provenanceStatus ?? 'local';
+                      return (
+                        <div className="text-[11px] text-gray-500">
+                          <p>
+                            Provenance: <span className="text-secondary">{status}</span>
+                          </p>
+                          {active?.contentHash && (
+                            <p className="break-all text-[10px] text-gray-600 mt-1">
+                              {active.contentHash.slice(0, 16)}…
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              // Hash provenance locally (no chain write)
+                              if (token) {
+                                void hashProvenance(token);
+                              }
+                            }}
+                            className="mt-2 w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 hover:text-white"
+                          >
+                            Hash provenance (local)
+                          </button>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 )}
               </>
             ) : (

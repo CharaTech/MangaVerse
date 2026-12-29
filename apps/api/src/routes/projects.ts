@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -110,6 +112,44 @@ export function createProjectsRouter(config: ApiConfig, projects: ProjectStore):
     // Return the recorded evolution signal
     response.status(201).json({ signal });
   });
+
+  // Compute local provenance hash for a project (no chain write)
+  router.post(
+    '/:projectId/provenance/hash',
+    (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Resolve the target project and enforce ownership
+      const projectId = String(request.params['projectId'] ?? ''); // Normalize the route param to a string
+      const project = projects.findById(projectId);
+      if (!project || project.ownerId !== ownerId) {
+        throw badRequest('Project not found.');
+      }
+      // Build canonical content for hashing
+      const signals = projects.listSignals(project.id);
+      // Serialize the canonical project payload for deterministic hashing
+      const canonical = JSON.stringify({
+        id: project.id,
+        title: project.title,
+        premise: project.premise,
+        style: project.style,
+        signals: signals.map((signal) => ({ kind: signal.kind, note: signal.note })),
+      });
+      // Compute a real SHA-256 content hash
+      const contentHash = createHash('sha256').update(canonical).digest('hex');
+      // Persist provenance metadata (local hashed state)
+      const updated = projects.setProvenance(project.id, {
+        contentHash,
+        provenanceStatus: 'hashed',
+        chainId: null,
+        tokenId: null,
+      });
+      // Return the updated project
+      response.json({ project: updated });
+    }
+  );
 
   return router;
 }

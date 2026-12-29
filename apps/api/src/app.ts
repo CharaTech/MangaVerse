@@ -95,6 +95,26 @@ export interface ProjectStore {
    * @returns The project's signals.
    */
   listSignals: (projectId: string) => EvolutionSignalRecord[];
+  /**
+   * Updates a project's provenance metadata.
+   *
+   * @param projectId - Project id.
+   * @param provenance - Provenance fields.
+   * @param provenance.contentHash - Content hash.
+   * @param provenance.provenanceStatus - Provenance status.
+   * @param provenance.chainId - Chain id.
+   * @param provenance.tokenId - Token id.
+   * @returns The updated project or null.
+   */
+  setProvenance: (
+    projectId: string,
+    provenance: {
+      contentHash: string | null;
+      provenanceStatus: 'local' | 'hashed' | 'anchored' | 'minted';
+      chainId: string | null;
+      tokenId: string | null;
+    }
+  ) => ProjectRecord | null;
 }
 
 /** Dependencies that can be injected when creating the app (useful for tests). */

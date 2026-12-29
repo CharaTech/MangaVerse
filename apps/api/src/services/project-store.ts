@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
+/** Provenance lifecycle status for a project. */
+export type ProvenanceStatus = 'local' | 'hashed' | 'anchored' | 'minted';
+
 /** A studio project owned by a creator. */
 export interface ProjectRecord {
   /** Stable unique identifier. */
@@ -12,6 +15,14 @@ export interface ProjectRecord {
   premise: string;
   /** Visual/style direction. */
   style: string;
+  /** Content hash for provenance, when computed. */
+  contentHash: string | null;
+  /** Provenance lifecycle status. */
+  provenanceStatus: ProvenanceStatus;
+  /** Target chain id, when anchored/minted. */
+  chainId: string | null;
+  /** On-chain token id, when minted. */
+  tokenId: string | null;
   /** ISO creation timestamp. */
   createdAt: string;
   /** ISO last-update timestamp. */
@@ -62,6 +73,10 @@ export class InMemoryProjectStore {
       title: input.title.trim(),
       premise: input.premise.trim(),
       style: input.style.trim(),
+      contentHash: null,
+      provenanceStatus: 'local',
+      chainId: null,
+      tokenId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -145,5 +160,41 @@ export class InMemoryProjectStore {
     // Return a newest-first copy of the signal list
     const signals = this.signalsByProjectId.get(projectId) ?? [];
     return [...signals].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+
+  /**
+   * Updates a project's provenance metadata.
+   *
+   * @param projectId - Project id.
+   * @param provenance - Provenance fields to set.
+   * @param provenance.contentHash
+   * @param provenance.provenanceStatus
+   * @param provenance.chainId
+   * @param provenance.tokenId
+   * @returns The updated project, or null.
+   */
+  setProvenance(
+    projectId: string,
+    provenance: {
+      contentHash: string | null;
+      provenanceStatus: ProvenanceStatus;
+      chainId: string | null;
+      tokenId: string | null;
+    }
+  ): ProjectRecord | null {
+    // Resolve the project
+    const project = this.projectsById.get(projectId);
+    if (!project) {
+      return null;
+    }
+    // Apply provenance metadata
+    project.contentHash = provenance.contentHash;
+    project.provenanceStatus = provenance.provenanceStatus;
+    project.chainId = provenance.chainId;
+    project.tokenId = provenance.tokenId;
+    project.updatedAt = new Date().toISOString();
+    // Persist the updated project record
+    this.projectsById.set(project.id, project);
+    return project;
   }
 }
