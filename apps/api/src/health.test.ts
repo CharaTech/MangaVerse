@@ -3,6 +3,35 @@ import { describe, expect, it } from 'vitest';
 
 import { createApp } from './app.js';
 
+describe('error handling', () => {
+  it('returns 400 for malformed JSON', async () => {
+    // Build an isolated app instance for this test
+    const app = createApp();
+
+    // Send malformed JSON to a JSON-parsed endpoint
+    const response = await request(app)
+      .post('/api/v1.0/auth/login')
+      .set('content-type', 'application/json')
+      .send('{not json');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('returns 413 for oversized payloads', async () => {
+    // Build an isolated app instance for this test
+    const app = createApp();
+
+    // Send a body larger than the configured limit
+    const response = await request(app)
+      .post('/api/v1.0/auth/register')
+      .send({ email: 'big@test.com', displayName: 'Big', password: 'a'.repeat(2_000_000) });
+
+    expect(response.status).toBe(413);
+    expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+});
+
 describe('GET /health', () => {
   it('returns liveness status', async () => {
     // Build an isolated app instance for this test

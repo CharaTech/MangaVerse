@@ -32,6 +32,26 @@ export function errorHandler(
     return;
   }
 
+  // Map known body-parser errors to safe client responses
+  if (typeof error === 'object' && error !== null) {
+    const maybe = error as { status?: number; statusCode?: number; type?: string };
+    const status = maybe.statusCode ?? maybe.status;
+    if (status === 400 && maybe.type === 'entity.parse.failed') {
+      // Reject malformed JSON payloads
+      response
+        .status(400)
+        .json({ error: { code: 'BAD_REQUEST', message: 'Malformed JSON body.' } });
+      return;
+    }
+    if (status === 413 || maybe.type === 'entity.too.large') {
+      // Reject oversized payloads
+      response
+        .status(413)
+        .json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body too large.' } });
+      return;
+    }
+  }
+
   // Log unexpected failures for server-side diagnosis
   console.error('Unhandled API error', error);
   // Return a generic 500 without leaking internal details
