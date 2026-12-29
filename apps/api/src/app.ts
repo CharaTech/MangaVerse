@@ -7,6 +7,8 @@ import { loadConfig } from './config.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
+import { createProjectsRouter } from './routes/projects.js';
+import { InMemoryProjectStore } from './services/project-store.js';
 import { InMemoryUserStore } from './services/user-store.js';
 
 /** Dependencies that can be injected when creating the app (useful for tests). */
@@ -15,6 +17,8 @@ export interface AppDependencies {
   config?: ApiConfig;
   /** User store implementation. */
   users?: InMemoryUserStore;
+  /** Project store implementation. */
+  projects?: InMemoryProjectStore;
 }
 
 /**
@@ -28,6 +32,8 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   const config = dependencies.config ?? loadConfig();
   // Resolve the user store, defaulting to an in-memory P0 store
   const users = dependencies.users ?? new InMemoryUserStore();
+  // Resolve the project store, defaulting to an in-memory P0 store
+  const projects = dependencies.projects ?? new InMemoryProjectStore();
 
   // Instantiate the core Express application
   const app = express();
@@ -41,7 +47,9 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   // Mount liveness/readiness endpoints at the root
   app.use(createHealthRouter());
   // Mount versioned auth endpoints
-  app.use('/api/v1/auth', createAuthRouter(config, users));
+  app.use('/api/v1.0/auth', createAuthRouter(config, users));
+  // Mount versioned project endpoints (authenticated)
+  app.use('/api/v1.0/projects', createProjectsRouter(config, projects));
 
   // Central error handler (must be registered last)
   app.use(errorHandler);

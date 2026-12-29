@@ -16,7 +16,7 @@ export interface MangaSummary {
  */
 export async function fetchMangaSummary(mangaId: string): Promise<MangaSummary> {
   // Request the manga metadata from the upstream API endpoint.
-  const response = await fetch(`/api/v1/manga/${mangaId}`);
+  const response = await fetch(`/api/v1.0/manga/${mangaId}`);
   // Parse the JSON response body into the expected shape.
   const mangaSummary = (await response.json()) as MangaSummary;
   return mangaSummary;

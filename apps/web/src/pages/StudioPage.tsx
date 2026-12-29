@@ -1,7 +1,10 @@
 import { motion } from 'framer-motion';
 import { Brush, LayoutGrid, Play, Sparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 
+import { useProjectsStore } from '../stores/projects';
 import { useSessionStore } from '../stores/session';
 import { useStudioStore } from '../stores/studio';
 
@@ -63,7 +66,59 @@ export function StudioPage() {
   const setActiveTool = useStudioStore((state) => state.setActiveTool);
   const recordEvolution = useStudioStore((state) => state.recordEvolution);
   const user = useSessionStore((state) => state.user);
+  const token = useSessionStore((state) => state.token);
+  const projects = useProjectsStore((state) => state.projects);
+  const activeProjectId = useProjectsStore((state) => state.activeProjectId);
+  const signals = useProjectsStore((state) => state.signals);
+  const loadProjects = useProjectsStore((state) => state.load);
+  const createProject = useProjectsStore((state) => state.createProject);
+  const selectProject = useProjectsStore((state) => state.selectProject);
+  const recordSignal = useProjectsStore((state) => state.recordSignal);
+  const clearProjects = useProjectsStore((state) => state.clear);
+  const [title, setTitle] = useState('');
   const tool = TOOLS.find((entry) => entry.id === activeTool) ?? TOOLS[0]!;
+
+  useEffect(() => {
+    if (token) {
+      // Load the creator's projects when a session is available
+      void loadProjects(token);
+    } else {
+      // Clear project state when signed out
+      clearProjects();
+    }
+  }, [token, loadProjects, clearProjects]);
+
+  /**
+   * Creates a new project from the inline form.
+   *
+   * @param event - Form submit event.
+   */
+  const handleCreateProject = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!token || !title.trim()) {
+      return;
+    }
+    try {
+      // Create the project through the API
+      await createProject(token, { title: title.trim(), premise: '', style: 'ink' });
+      setTitle('');
+    } catch {
+      // Keep the form state so the user can retry
+      return;
+    }
+  };
+
+  /**
+   * Records a local evolution cycle and persists it as a signal when possible.
+   */
+  const handleRecordEvolution = async () => {
+    // Record the local evolution cycle in the studio store
+    recordEvolution();
+    if (token && activeProjectId) {
+      // Persist the evolution signal to the active project
+      await recordSignal(token, { kind: activeTool, note: `Evolution via ${activeTool}` });
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -133,7 +188,10 @@ export function StudioPage() {
           <p className="text-gray-500 text-xs mb-4">cycles recorded this session</p>
           <button
             type="button"
-            onClick={() => recordEvolution()}
+            onClick={() => {
+              // Record the evolution cycle (local + API signal when possible)
+              void handleRecordEvolution();
+            }}
             className="w-full px-4 py-2.5 rounded-xl bg-primary/20 border border-primary/40 text-primary
                      hover:bg-primary/30 transition-colors text-sm font-semibold"
           >
@@ -154,6 +212,57 @@ export function StudioPage() {
               <p className="text-xs text-gray-500">
                 Sign in to bind creations to your studio identity (P0 API connected).
               </p>
+            )}
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-white/10">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-gray-500 mb-2">Project</p>
+            {user && token ? (
+              <>
+                <form onSubmit={handleCreateProject} className="flex gap-2 mb-3">
+                  <input
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    placeholder="New project title"
+                    className="min-w-0 flex-1 px-3 py-2 rounded-lg bg-background border border-white/10 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-2 rounded-lg bg-secondary/15 border border-secondary/30 text-secondary text-xs"
+                  >
+                    Add
+                  </button>
+                </form>
+                <div className="space-y-2 max-h-40 overflow-auto">
+                  {projects.map((project) => (
+                    <button
+                      key={project.id}
+                      type="button"
+                      onClick={() => {
+                        // Select this project and load its evolution signals
+                        void selectProject(token, project.id);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs border ${
+                        project.id === activeProjectId
+                          ? 'bg-secondary/10 border-secondary/30 text-secondary'
+                          : 'border-white/10 text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      {project.title}
+                    </button>
+                  ))}
+                  {projects.length === 0 && (
+                    <p className="text-xs text-gray-600">No projects yet.</p>
+                  )}
+                </div>
+                {activeProjectId && (
+                  <p className="text-[11px] text-gray-500 mt-3">
+                    {signals.length} evolution signal{signals.length === 1 ? '' : 's'} saved
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-gray-500">Sign in to create a project.</p>
             )}
           </div>
         </aside>

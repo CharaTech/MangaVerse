@@ -107,7 +107,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({ status: 'loading', error: null });
     try {
       // Create the account through the API
-      const auth = await apiRequest<AuthResponse>('/api/v1/auth/register', {
+      const auth = await apiRequest<AuthResponse>('/api/v1.0/auth/register', {
         method: 'POST',
         body: JSON.stringify(input),
       });
@@ -129,7 +129,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({ status: 'loading', error: null });
     try {
       // Authenticate through the API
-      const auth = await apiRequest<AuthResponse>('/api/v1/auth/login', {
+      const auth = await apiRequest<AuthResponse>('/api/v1.0/auth/login', {
         method: 'POST',
         body: JSON.stringify(input),
       });
@@ -158,7 +158,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({ status: 'loading', error: null });
     try {
       // Resolve the current user from the API using the bearer token
-      const restored = await apiRequest<{ user: SessionUser }>('/api/v1/auth/me', {
+      const restored = await apiRequest<{ user: SessionUser }>('/api/v1.0/auth/me', {
         headers: { authorization: `Bearer ${token}` },
       });
       // Publish the restored session

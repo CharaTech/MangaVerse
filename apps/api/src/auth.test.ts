@@ -25,7 +25,7 @@ describe('auth routes', () => {
     const { app, users } = makeTestApp();
 
     // Submit a valid registration payload
-    const response = await request(app).post('/api/v1/auth/register').send({
+    const response = await request(app).post('/api/v1.0/auth/register').send({
       email: 'creator@mangaverse.ai',
       displayName: 'Manga Creator',
       password: 'strong-pass-123',
@@ -48,9 +48,9 @@ describe('auth routes', () => {
     };
 
     // Register the email the first time
-    await request(app).post('/api/v1/auth/register').send(payload);
+    await request(app).post('/api/v1.0/auth/register').send(payload);
     // Attempt a second registration with the same email
-    const response = await request(app).post('/api/v1/auth/register').send(payload);
+    const response = await request(app).post('/api/v1.0/auth/register').send(payload);
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('CONFLICT');
@@ -60,7 +60,7 @@ describe('auth routes', () => {
     const { app } = makeTestApp();
 
     // Submit an invalid payload (bad email, short password)
-    const response = await request(app).post('/api/v1/auth/register').send({
+    const response = await request(app).post('/api/v1.0/auth/register').send({
       email: 'not-an-email',
       displayName: 'X',
       password: 'short',
@@ -73,14 +73,14 @@ describe('auth routes', () => {
   it('logs in an existing user', async () => {
     const { app } = makeTestApp();
     // Seed a user through the real registration path
-    await request(app).post('/api/v1/auth/register').send({
+    await request(app).post('/api/v1.0/auth/register').send({
       email: 'reader@mangaverse.ai',
       displayName: 'Reader',
       password: 'strong-pass-123',
     });
 
     // Log in with the registered credentials
-    const response = await request(app).post('/api/v1/auth/login').send({
+    const response = await request(app).post('/api/v1.0/auth/login').send({
       email: 'reader@mangaverse.ai',
       password: 'strong-pass-123',
     });
@@ -93,14 +93,14 @@ describe('auth routes', () => {
   it('rejects bad login credentials', async () => {
     const { app } = makeTestApp();
     // Seed a user to log in against
-    await request(app).post('/api/v1/auth/register').send({
+    await request(app).post('/api/v1.0/auth/register').send({
       email: 'reader@mangaverse.ai',
       displayName: 'Reader',
       password: 'strong-pass-123',
     });
 
     // Attempt login with the wrong password
-    const response = await request(app).post('/api/v1/auth/login').send({
+    const response = await request(app).post('/api/v1.0/auth/login').send({
       email: 'reader@mangaverse.ai',
       password: 'wrong-password',
     });
@@ -112,7 +112,7 @@ describe('auth routes', () => {
   it('returns the current user for a valid bearer token', async () => {
     const { app } = makeTestApp();
     // Register and capture the issued access token
-    const register = await request(app).post('/api/v1/auth/register').send({
+    const register = await request(app).post('/api/v1.0/auth/register').send({
       email: 'me@mangaverse.ai',
       displayName: 'Me',
       password: 'strong-pass-123',
@@ -121,7 +121,7 @@ describe('auth routes', () => {
 
     // Fetch the current user with the bearer token
     const response = await request(app)
-      .get('/api/v1/auth/me')
+      .get('/api/v1.0/auth/me')
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
@@ -132,7 +132,7 @@ describe('auth routes', () => {
     const { app } = makeTestApp();
 
     // Call /me with no authorization header
-    const response = await request(app).get('/api/v1/auth/me');
+    const response = await request(app).get('/api/v1.0/auth/me');
 
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHORIZED');

@@ -1,0 +1,39 @@
+// MangaVerse API data model (target). Persistence wiring lands with DB infra.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  displayName  String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  projects     Project[]
+}
+
+model Project {
+  id        String            @id @default(cuid())
+  ownerId   String
+  owner     User              @relation(fields: [ownerId], references: [id])
+  title     String
+  premise   String            @default("")
+  style     String            @default("ink")
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  signals   EvolutionSignal[]
+}
+
+model EvolutionSignal {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  kind      String
+  note      String
+  createdAt DateTime @default(now())
+}
