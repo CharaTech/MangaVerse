@@ -7,6 +7,7 @@ import { loadConfig } from './config.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
+import type { HealthDependencies } from './routes/health.js';
 import { createProjectsRouter } from './routes/projects.js';
 import {
   InMemoryProjectStore,
@@ -125,6 +126,8 @@ export interface AppDependencies {
   users?: UserStore;
   /** Project store implementation. */
   projects?: ProjectStore;
+  /** Health/readiness dependency checks. */
+  health?: HealthDependencies;
 }
 
 /**
@@ -151,7 +154,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use(express.json({ limit: '1mb' }));
 
   // Mount liveness/readiness endpoints at the root
-  app.use(createHealthRouter());
+  app.use(createHealthRouter(dependencies.health));
   // Mount versioned auth endpoints
   app.use('/api/v1.0/auth', createAuthRouter(config, users));
   // Mount versioned project endpoints (authenticated)

@@ -137,4 +137,24 @@ describe('auth routes', () => {
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
+
+  it('refreshes an access token', async () => {
+    const { app } = makeTestApp();
+    // Register and capture refresh token
+    const register = await request(app).post('/api/v1.0/auth/register').send({
+      email: 'refresh@mangaverse.ai',
+      displayName: 'Ref',
+      password: 'strong-pass-123',
+    });
+    const refreshToken = register.body.refreshToken as string;
+    expect(typeof refreshToken).toBe('string');
+
+    // Exchange refresh token for new tokens
+    const response = await request(app).post('/api/v1.0/auth/refresh').send({ refreshToken });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe('refresh@mangaverse.ai');
+    expect(typeof response.body.token).toBe('string');
+    expect(typeof response.body.refreshToken).toBe('string');
+  });
 });

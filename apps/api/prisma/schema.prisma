@@ -15,6 +15,7 @@ model User {
   passwordHash String
   createdAt    DateTime  @default(now())
   projects     Project[]
+  mangas       Manga[]
 }
 
 model Project {
@@ -41,4 +42,25 @@ model EvolutionSignal {
   kind      String
   note      String
   createdAt DateTime @default(now())
+}
+
+model Manga {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id])
+  title       String
+  synopsis    String      @default("")
+  status      String      @default("draft")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  characters  Character[]
+}
+
+model Character {
+  id          String   @id @default(cuid())
+  mangaId     String
+  manga       Manga    @relation(fields: [mangaId], references: [id])
+  name        String
+  description String   @default("")
+  createdAt   DateTime @default(now())
 }

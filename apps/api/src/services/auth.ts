@@ -19,6 +19,16 @@ export interface IssuedToken {
   expiresInSeconds: number;
 }
 
+/** Result of issuing auth tokens. */
+export interface IssuedAuthTokens {
+  /** Access token. */
+  accessToken: string;
+  /** Refresh token. */
+  refreshToken: string;
+  /** Access token lifetime in seconds. */
+  expiresInSeconds: number;
+}
+
 /**
  * Hashes a plaintext password for storage.
  *
@@ -53,11 +63,33 @@ export async function verifyPassword(password: string, passwordHash: string): Pr
  */
 export function issueAccessToken(claims: AccessTokenClaims, config: ApiConfig): IssuedToken {
   // Sign a compact access token carrying the user identity claims
-  const token = jwt.sign({ ...claims }, config.jwtSecret, {
+  const token = jwt.sign({ ...claims, tokenType: 'access' }, config.jwtSecret, {
     algorithm: 'HS256',
     expiresIn: config.jwtExpiresInSeconds,
   });
   return { token, expiresInSeconds: config.jwtExpiresInSeconds };
+}
+
+/**
+ * Issues access and refresh tokens for an authenticated user.
+ *
+ * @param claims - Claims to embed in the tokens.
+ * @param config - Runtime configuration providing the signing secret.
+ * @returns The signed auth tokens.
+ */
+export function issueAuthTokens(claims: AccessTokenClaims, config: ApiConfig): IssuedAuthTokens {
+  // Issue the short-lived access token
+  const access = issueAccessToken(claims, config);
+  // Issue a longer-lived refresh token
+  const refreshToken = jwt.sign({ ...claims, tokenType: 'refresh' }, config.jwtSecret, {
+    algorithm: 'HS256',
+    expiresIn: config.jwtExpiresInSeconds * 24 * 7,
+  });
+  return {
+    accessToken: access.token,
+    refreshToken,
+    expiresInSeconds: access.expiresInSeconds,
+  };
 }
 
 /**
@@ -71,6 +103,22 @@ export function verifyAccessToken(token: string, config: ApiConfig): AccessToken
   // Verify signature and expiry, then extract the identity claims
   const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   if (typeof decoded === 'string') {
+    throw new Error('Invalid token payload');
+  }
+  return { sub: String(decoded.sub), email: String(decoded['email']) };
+}
+
+/**
+ * Verifies and decodes a refresh token.
+ *
+ * @param token - Signed JWT string.
+ * @param config - Runtime configuration providing the signing secret.
+ * @returns The decoded identity claims.
+ */
+export function verifyRefreshToken(token: string, config: ApiConfig): AccessTokenClaims {
+  // Verify signature and expiry, then extract the identity claims
+  const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+  if (typeof decoded === 'string' || decoded['tokenType'] !== 'refresh') {
     throw new Error('Invalid token payload');
   }
   return { sub: String(decoded.sub), email: String(decoded['email']) };

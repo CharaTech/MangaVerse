@@ -15,6 +15,10 @@ export interface ApiConfig {
   corsOrigin: string;
   /** SQLite database file path (or ':memory:'). */
   databasePath: string;
+  /** PostgreSQL connection URL (when using Postgres/Prisma). */
+  databaseUrl: string | null;
+  /** Redis connection URL (when using Redis cache). */
+  redisUrl: string | null;
 }
 
 /**
@@ -35,6 +39,19 @@ export function loadConfig(): ApiConfig {
   const corsOrigin = process.env['CORS_ORIGIN'] ?? '*';
   // Resolve the SQLite database path for local persistence
   const databasePath = process.env['DATABASE_PATH'] ?? 'data/mangaverse.db';
+  // Resolve optional PostgreSQL connection URL
+  const databaseUrl = process.env['DATABASE_URL'] ?? null;
+  // Resolve optional Redis connection URL
+  const redisUrl = process.env['REDIS_URL'] ?? null;
 
-  return { port, nodeEnv, jwtSecret, jwtExpiresInSeconds, corsOrigin, databasePath };
+  return {
+    port,
+    nodeEnv,
+    jwtSecret,
+    jwtExpiresInSeconds,
+    corsOrigin,
+    databasePath,
+    databaseUrl,
+    redisUrl,
+  };
 }

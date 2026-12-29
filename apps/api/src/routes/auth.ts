@@ -7,8 +7,9 @@ import type { ApiConfig } from '../config.js';
 import { AppError, badRequest, conflict, unauthorized } from '../errors.js';
 import {
   hashPassword,
-  issueAccessToken,
+  issueAuthTokens,
   verifyAccessToken,
+  verifyRefreshToken,
   verifyPassword,
 } from '../services/auth.js';
 import { toPublicUser } from '../services/user-store.js';
@@ -59,10 +60,14 @@ export function createAuthRouter(config: ApiConfig, users: UserStore): Router {
       displayName: parsed.data.displayName,
       passwordHash,
     });
-    // Issue an access token for the newly registered user
-    const issued = issueAccessToken({ sub: user.id, email: user.email }, config);
-    // Return the created user and access token
-    response.status(201).json({ user: toPublicUser(user), ...issued });
+    // Issue auth tokens for the newly registered user
+    const issued = issueAuthTokens({ sub: user.id, email: user.email }, config);
+    // Return the created user and tokens (token kept for client compat)
+    response.status(201).json({
+      user: toPublicUser(user),
+      token: issued.accessToken,
+      ...issued,
+    });
   });
 
   // Authenticate an existing user and return an access token
@@ -85,10 +90,10 @@ export function createAuthRouter(config: ApiConfig, users: UserStore): Router {
       throw unauthorized('Invalid email or password.');
     }
 
-    // Issue an access token for the authenticated user
-    const issued = issueAccessToken({ sub: user.id, email: user.email }, config);
-    // Return the authenticated user and access token
-    response.json({ user: toPublicUser(user), ...issued });
+    // Issue auth tokens for the authenticated user
+    const issued = issueAuthTokens({ sub: user.id, email: user.email }, config);
+    // Return the authenticated user and tokens (token kept for client compat)
+    response.json({ user: toPublicUser(user), token: issued.accessToken, ...issued });
   });
 
   // Return the authenticated user's identity from a bearer token
@@ -117,6 +122,33 @@ export function createAuthRouter(config: ApiConfig, users: UserStore): Router {
         throw error;
       }
       throw unauthorized('Invalid or expired token.');
+    }
+  });
+
+  // Exchange a refresh token for a new access token
+  router.post('/refresh', (request: Request, response: Response) => {
+    // Validate the refresh payload
+    const body = z.object({ refreshToken: z.string().min(1) }).safeParse(request.body);
+    if (!body.success) {
+      throw badRequest('Missing refresh token.');
+    }
+    try {
+      // Verify the refresh token and extract identity claims
+      const claims = verifyRefreshToken(body.data.refreshToken, config);
+      // Resolve the user record referenced by the token subject
+      const user = users.findByEmail(claims.email);
+      if (!user || user.id !== claims.sub) {
+        throw unauthorized('Account not found for token.');
+      }
+      // Issue fresh auth tokens
+      const issued = issueAuthTokens({ sub: user.id, email: user.email }, config);
+      // Return the refreshed tokens
+      response.json({ user: toPublicUser(user), token: issued.accessToken, ...issued });
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      throw unauthorized('Invalid or expired refresh token.');
     }
   });
 
