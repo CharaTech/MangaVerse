@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
+import { SelectField } from '../components/StudioFields';
 import { useProjectsStore } from '../stores/projects';
 import { useSessionStore } from '../stores/session';
 import { useStudioStore } from '../stores/studio';
@@ -48,8 +49,28 @@ const TOOLS: Array<{ id: StudioTool; label: string }> = [
   { id: 'bubble', label: 'Bubble' },
   { id: 'tone', label: 'Tone' },
   { id: 'speedline', label: 'Speed' },
+  { id: 'fx', label: 'FX' },
   { id: 'sfx', label: 'SFX' },
 ];
+
+const SFX_PRESETS = [
+  'BOOM!',
+  'WHAM!',
+  'CRASH!',
+  'SLASH!',
+  'WHOOSH!',
+  'THUD!',
+  'KRAK!',
+  'BANG!',
+  'ZAP!',
+  'FWOOOSH!',
+] as const;
+const FONT_PRESETS = [
+  'Impact, sans-serif',
+  'Arial Black, sans-serif',
+  'Georgia, serif',
+  'Courier New, monospace',
+] as const;
 
 /**
  * Gets canvas point from pointer event.
@@ -138,6 +159,22 @@ export function StudioPage(): ReactElement {
   } | null>(null);
   const [activeLayer, setActiveLayer] = useState<'sketch' | 'ink' | 'tones'>('ink');
   const [visibleLayers, setVisibleLayers] = useState({ sketch: true, ink: true, tones: true });
+  const [layerOpacity, setLayerOpacity] = useState({ sketch: 0.6, ink: 1, tones: 1 });
+  const [sfxText, setSfxText] = useState('BOOM!');
+  const [sfxFont, setSfxFont] = useState<(typeof FONT_PRESETS)[number]>('Impact, sans-serif');
+  const [sfxSize, setSfxSize] = useState(64);
+  const [sfxColor, setSfxColor] = useState('#111111');
+  const [sfxOutline, setSfxOutline] = useState('#ffffff');
+  const [sfxOutlineWidth, setSfxOutlineWidth] = useState(4);
+  const [sfxRotation, setSfxRotation] = useState(-8);
+  const [sfxShadow, setSfxShadow] = useState(true);
+  const [fxType, setFxType] = useState<
+    'radial-burst' | 'h-speed' | 'v-speed' | 'diagonal' | 'halftone' | 'vignette' | 'impact'
+  >('radial-burst');
+  const [fxIntensity, setFxIntensity] = useState(24);
+  const [fxColor, setFxColor] = useState('#111111');
+  const [fxSecondary, setFxSecondary] = useState('#ffffff');
+  const [fxOpacity, setFxOpacity] = useState(0.35);
 
   useEffect(() => {
     if (token) {
@@ -465,13 +502,173 @@ export function StudioPage(): ReactElement {
       // Persist signal
       void recordSignal(token, { kind: 'draw', note: 'Added speedlines' });
     }
+    if (activeTool === 'fx') {
+      // Draw background/action effect
+      context.save();
+      context.globalCompositeOperation = 'source-over';
+      context.globalAlpha = fxOpacity;
+      context.strokeStyle = fxColor;
+      context.fillStyle = fxColor;
+      const maxR = Math.max(canvas.width, canvas.height);
+      if (fxType === 'radial-burst') {
+        // Draw radial burst lines
+        for (let index = 0; index < fxIntensity * 3; index += 1) {
+          const angle = (index / (fxIntensity * 3)) * Math.PI * 2;
+          const inner = 40;
+          // Draw burst line
+          context.beginPath();
+          // Move to inner radius
+          context.moveTo(point.x + Math.cos(angle) * inner, point.y + Math.sin(angle) * inner);
+          // Draw to outer radius
+          context.lineTo(point.x + Math.cos(angle) * maxR, point.y + Math.sin(angle) * maxR);
+          context.lineWidth = 1 + (index % 3);
+          // Stroke burst line
+          context.stroke();
+        }
+      } else if (fxType === 'h-speed') {
+        // Draw horizontal speed lines
+        for (let index = 0; index < fxIntensity * 4; index += 1) {
+          const lineY = (index / (fxIntensity * 4)) * canvas.height;
+          // Draw speed line
+          context.beginPath();
+          // Start line
+          context.moveTo(0, lineY);
+          // End line
+          context.lineTo(canvas.width, lineY + (index % 2 === 0 ? 2 : -2));
+          context.lineWidth = 1;
+          // Stroke speed line
+          context.stroke();
+        }
+      } else if (fxType === 'v-speed') {
+        // Draw vertical speed lines
+        for (let index = 0; index < fxIntensity * 4; index += 1) {
+          const lineX = (index / (fxIntensity * 4)) * canvas.width;
+          // Draw speed line
+          context.beginPath();
+          // Start line
+          context.moveTo(lineX, 0);
+          // End line
+          context.lineTo(lineX + (index % 2 === 0 ? 2 : -2), canvas.height);
+          context.lineWidth = 1;
+          // Stroke speed line
+          context.stroke();
+        }
+      } else if (fxType === 'diagonal') {
+        // Draw diagonal action lines
+        for (
+          let index = -canvas.height;
+          index < canvas.width;
+          index += Math.max(4, 24 - Math.floor(fxIntensity / 2))
+        ) {
+          // Draw diagonal line
+          context.beginPath();
+          // Start line
+          context.moveTo(index, 0);
+          // End line
+          context.lineTo(index + canvas.height, canvas.height);
+          context.lineWidth = 1.2;
+          // Stroke diagonal line
+          context.stroke();
+        }
+      } else if (fxType === 'halftone') {
+        // Draw halftone dots
+        const gap = Math.max(4, 16 - Math.floor(fxIntensity / 6));
+        for (let dotY = 0; dotY < canvas.height; dotY += gap) {
+          for (let dotX = 0; dotX < canvas.width; dotX += gap) {
+            const dist = Math.hypot(dotX - point.x, dotY - point.y);
+            const radius = Math.max(0.5, ((maxR - dist) / maxR) * (gap / 2));
+            // Draw halftone dot
+            context.beginPath();
+            // Draw dot circle
+            context.arc(dotX, dotY, radius, 0, Math.PI * 2);
+            // Fill dot
+            context.fill();
+          }
+        }
+      } else if (fxType === 'vignette') {
+        // Draw vignette gradient
+        const gradient = context.createRadialGradient(
+          point.x,
+          point.y,
+          40,
+          point.x,
+          point.y,
+          maxR * 0.7
+        );
+        // Add inner color stop
+        gradient.addColorStop(0, 'rgba(0,0,0,0)');
+        // Add outer color stop
+        gradient.addColorStop(1, fxColor);
+        context.fillStyle = gradient;
+        // Fill vignette
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      } else if (fxType === 'impact') {
+        // Draw impact flash
+        context.fillStyle = fxSecondary;
+        // Fill impact background
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = fxColor;
+        for (let index = 0; index < fxIntensity; index += 1) {
+          const angle = (index / fxIntensity) * Math.PI * 2;
+          const next = ((index + 0.5) / fxIntensity) * Math.PI * 2;
+          // Draw impact spike
+          context.beginPath();
+          // Move to center
+          context.moveTo(point.x, point.y);
+          // Draw outer point
+          context.lineTo(point.x + Math.cos(angle) * maxR, point.y + Math.sin(angle) * maxR);
+          // Draw next outer point
+          context.lineTo(point.x + Math.cos(next) * maxR, point.y + Math.sin(next) * maxR);
+          // Close spike
+          context.closePath();
+          // Fill spike
+          context.fill();
+        }
+      }
+      // Restore context
+      context.restore();
+      drawingRef.current = false;
+      // Persist FX drawing
+      const fxDataUrl = serializeDrawing();
+      // Save drawing
+      void saveDrawing(token, fxDataUrl);
+      // Record evolution
+      recordEvolution();
+      // Persist signal
+      void recordSignal(token, { kind: 'draw', note: `Added FX: ${fxType}` });
+    }
     if (activeTool === 'sfx') {
       // Draw SFX text stamp
+      // Save canvas state
+      context.save();
       context.globalCompositeOperation = 'source-over';
-      context.fillStyle = strokeColor;
-      context.font = `bold ${Math.max(24, strokeSize * 6)}px sans-serif`;
+      // Move to stamp point
+      context.translate(point.x, point.y);
+      // Apply SFX rotation
+      context.rotate((sfxRotation * Math.PI) / 180);
+      context.font = `bold ${sfxSize}px ${sfxFont}`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      if (sfxShadow) {
+        // Draw SFX shadow
+        context.fillStyle = 'rgba(0,0,0,0.25)';
+        // Draw shadow offset
+        context.fillText(sfxText, 4, 4);
+      }
+      if (sfxOutlineWidth > 0) {
+        // Draw SFX outline
+        context.lineJoin = 'round';
+        context.strokeStyle = sfxOutline;
+        context.lineWidth = sfxOutlineWidth;
+        // Stroke SFX text
+        context.strokeText(sfxText, 0, 0);
+      }
+      // Draw SFX fill
+      context.fillStyle = sfxColor;
       // Draw SFX text
-      context.fillText(dialogue || 'BOOM!', point.x, point.y);
+      context.fillText(sfxText, 0, 0);
+      // Restore context
+      context.restore();
       drawingRef.current = false;
       // Persist SFX drawing
       const sfxDataUrl = serializeDrawing();
@@ -480,7 +677,7 @@ export function StudioPage(): ReactElement {
       // Record evolution
       recordEvolution();
       // Persist signal
-      void recordSignal(token, { kind: 'draw', note: 'Added SFX stamp' });
+      void recordSignal(token, { kind: 'draw', note: `Added SFX: ${sfxText}` });
     }
   };
 
@@ -707,8 +904,12 @@ export function StudioPage(): ReactElement {
     ];
     for (const layer of orderedLayers) {
       if (visibleLayers[layer.name] && layer.canvas) {
+        // Apply layer opacity
+        context.globalAlpha = layerOpacity[layer.name];
         // Draw layer
         context.drawImage(layer.canvas, 0, 0);
+        // Reset opacity
+        context.globalAlpha = 1;
       }
     }
     // Draw panels
@@ -1122,6 +1323,206 @@ export function StudioPage(): ReactElement {
               </div>
             </div>
           </div>
+
+          {activeTool === 'sfx' && (
+            <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">SFX Studio</p>
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1">
+                  {SFX_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        // Apply SFX preset
+                        setSfxText(preset);
+                      }}
+                      className={`px-2 py-1 rounded border text-[10px] ${sfxText === preset ? 'border-primary text-primary' : 'border-white/10 text-gray-400'}`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  value={sfxText}
+                  onChange={(event) => {
+                    // Update SFX text
+                    setSfxText(event.target.value);
+                  }}
+                  placeholder="Custom SFX text"
+                  className="w-full px-2 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
+                />
+                <SelectField
+                  label="Font"
+                  value={sfxFont}
+                  options={FONT_PRESETS.map((font) => ({
+                    value: font,
+                    label: font.split(',')[0] ?? font,
+                  }))}
+                  onChange={(value) => {
+                    // Update SFX font
+                    setSfxFont(value as (typeof FONT_PRESETS)[number]);
+                  }}
+                />
+                <label className="block text-xs text-gray-400">
+                  Size: {sfxSize}px
+                  <input
+                    type="range"
+                    min={24}
+                    max={140}
+                    value={sfxSize}
+                    onChange={(event) => {
+                      setSfxSize(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-gray-400">
+                    Fill
+                    <input
+                      type="color"
+                      value={sfxColor}
+                      onChange={(event) => {
+                        setSfxColor(event.target.value);
+                      }}
+                      className="mt-1 w-full h-8 rounded"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-400">
+                    Outline
+                    <input
+                      type="color"
+                      value={sfxOutline}
+                      onChange={(event) => {
+                        setSfxOutline(event.target.value);
+                      }}
+                      className="mt-1 w-full h-8 rounded"
+                    />
+                  </label>
+                </div>
+                <label className="block text-xs text-gray-400">
+                  Outline width: {sfxOutlineWidth}
+                  <input
+                    type="range"
+                    min={0}
+                    max={12}
+                    value={sfxOutlineWidth}
+                    onChange={(event) => {
+                      setSfxOutlineWidth(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <label className="block text-xs text-gray-400">
+                  Rotation: {sfxRotation}°
+                  <input
+                    type="range"
+                    min={-45}
+                    max={45}
+                    value={sfxRotation}
+                    onChange={(event) => {
+                      setSfxRotation(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <label className="text-xs text-gray-400 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={sfxShadow}
+                    onChange={(event) => {
+                      setSfxShadow(event.target.checked);
+                    }}
+                  />
+                  Shadow
+                </label>
+                <p className="text-[10px] text-gray-500">
+                  Select SFX tool, then click canvas to stamp. Configurable text, font, color,
+                  outline, rotation, shadow.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {(activeTool === 'fx' || activeTool === 'speedline') && (
+            <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">FX Studio</p>
+              <div className="space-y-2">
+                <SelectField
+                  label="Effect"
+                  value={fxType}
+                  options={[
+                    { value: 'radial-burst', label: 'Radial burst' },
+                    { value: 'h-speed', label: 'Horizontal speed' },
+                    { value: 'v-speed', label: 'Vertical speed' },
+                    { value: 'diagonal', label: 'Diagonal action' },
+                    { value: 'halftone', label: 'Halftone' },
+                    { value: 'vignette', label: 'Vignette' },
+                    { value: 'impact', label: 'Impact flash' },
+                  ]}
+                  onChange={(value) => {
+                    // Update FX type
+                    setFxType(value as typeof fxType);
+                  }}
+                />
+                <label className="block text-xs text-gray-400">
+                  Intensity: {fxIntensity}
+                  <input
+                    type="range"
+                    min={6}
+                    max={60}
+                    value={fxIntensity}
+                    onChange={(event) => {
+                      setFxIntensity(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-gray-400">
+                    Color
+                    <input
+                      type="color"
+                      value={fxColor}
+                      onChange={(event) => {
+                        setFxColor(event.target.value);
+                      }}
+                      className="mt-1 w-full h-8 rounded"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-400">
+                    Secondary
+                    <input
+                      type="color"
+                      value={fxSecondary}
+                      onChange={(event) => {
+                        setFxSecondary(event.target.value);
+                      }}
+                      className="mt-1 w-full h-8 rounded"
+                    />
+                  </label>
+                </div>
+                <label className="block text-xs text-gray-400">
+                  Opacity: {Math.round(fxOpacity * 100)}%
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    value={Math.round(fxOpacity * 100)}
+                    onChange={(event) => {
+                      setFxOpacity(Number(event.target.value) / 100);
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <p className="text-[10px] text-gray-500">
+                  Select FX tool, then click canvas to apply background/action effects (burst,
+                  speed, halftone, vignette, impact). Use layers for non-destructive composition.
+                </p>
+              </div>
+            </div>
+          )}
         </aside>
 
         <section className="bg-brand-surface border border-white/10 rounded-xl p-4">
@@ -1179,34 +1580,57 @@ export function StudioPage(): ReactElement {
             </span>
           </div>
 
-          <div className="flex gap-2 flex-wrap items-center">
-            <span className="text-xs text-gray-500">Layers:</span>
-            {(['sketch', 'tones', 'ink'] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => {
-                  // Select layer
-                  setActiveLayer(name);
-                }}
-                className={`px-2 py-1 rounded border text-xs ${activeLayer === name ? 'border-primary text-primary bg-primary/10' : 'border-white/10 text-gray-400'}`}
-              >
-                {name}
-              </button>
-            ))}
-            {(['sketch', 'tones', 'ink'] as const).map((name) => (
-              <label key={`vis-${name}`} className="text-xs text-gray-400 flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={visibleLayers[name]}
-                  onChange={(event) => {
-                    // Toggle layer visibility
-                    setVisibleLayers((prev) => ({ ...prev, [name]: event.target.checked }));
+          <div className="space-y-2">
+            <div className="flex gap-2 flex-wrap items-center">
+              <span className="text-xs text-gray-500">Layers:</span>
+              {(['sketch', 'tones', 'ink'] as const).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    // Select layer
+                    setActiveLayer(name);
                   }}
-                />
-                {name}
-              </label>
-            ))}
+                  className={`px-2 py-1 rounded border text-xs ${activeLayer === name ? 'border-primary text-primary bg-primary/10' : 'border-white/10 text-gray-400'}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['sketch', 'tones', 'ink'] as const).map((name) => (
+                <div key={`cfg-${name}`} className="rounded border border-white/10 p-2 space-y-1">
+                  <label className="text-[10px] text-gray-400 flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={visibleLayers[name]}
+                      onChange={(event) => {
+                        // Toggle layer visibility
+                        setVisibleLayers((prev) => ({ ...prev, [name]: event.target.checked }));
+                      }}
+                    />
+                    {name}
+                  </label>
+                  <label className="block text-[10px] text-gray-500">
+                    {Math.round(layerOpacity[name] * 100)}%
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(layerOpacity[name] * 100)}
+                      onChange={(event) => {
+                        // Update layer opacity
+                        setLayerOpacity((prev) => ({
+                          ...prev,
+                          [name]: Number(event.target.value) / 100,
+                        }));
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
