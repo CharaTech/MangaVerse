@@ -373,6 +373,51 @@ export function createProjectsRouter(config: ApiConfig, projects: ProjectStore):
     }
   );
 
+  // Export a project as MVX bundle (MangaVerse native format)
+  router.get('/:projectId/export', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Resolve and authorize the project
+    const projectId = String(request.params['projectId'] ?? '');
+    // Find project
+    const project = projects.findById(projectId);
+    if (!project || project.ownerId !== ownerId) {
+      throw badRequest('Project not found.');
+    }
+    // Build MVX bundle
+    // Load project pages
+    const pages = projects.listPages(project.id).map((page) => {
+      // List panels for page
+      const panels = projects.listPanels(page.id);
+      return {
+        ...page,
+        panels,
+      };
+    });
+    // List project signals
+    const signals = projects.listSignals(project.id);
+    const bundle = {
+      format: 'mangaverse.mvx',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      project,
+      pages,
+      signals,
+    };
+    // Return as downloadable JSON
+    // Set MVX content type
+    response.setHeader('Content-Type', 'application/vnd.mangaverse.mvx+json');
+    // Set download filename
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${project.title.replace(/[^a-z0-9-_]+/gi, '_')}.mvx"`
+    );
+    // Send MVX bundle
+    response.json(bundle);
+  });
+
   // Compute local provenance hash for a project (no chain write)
   router.post(
     '/:projectId/provenance/hash',

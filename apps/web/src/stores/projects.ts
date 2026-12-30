@@ -190,11 +190,22 @@ interface ProjectsState {
    * @param input - Fields.
    * @param input.prompt - Prompt.
    * @param input.dialogue - Dialogue.
+   * @param input.x
+   * @param input.y
+   * @param input.width
+   * @param input.height
    */
   updatePanel: (
     token: string | null,
     panelId: string,
-    input: { prompt?: string; dialogue?: string }
+    input: {
+      prompt?: string;
+      dialogue?: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }
   ) => Promise<void>;
   /**
    * Deletes a panel.

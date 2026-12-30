@@ -110,6 +110,10 @@ export function StudioPage(): ReactElement {
   const [zoom, setZoom] = useState(100);
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [redoStack, setRedoStack] = useState<string[]>([]);
+  const [panelX, setPanelX] = useState(0);
+  const [panelY, setPanelY] = useState(0);
+  const [panelW, setPanelW] = useState(50);
+  const [panelH, setPanelH] = useState(50);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -135,6 +139,14 @@ export function StudioPage(): ReactElement {
     setPrompt(selectedPanel?.prompt ?? '');
     // Sync dialogue field
     setDialogue(selectedPanel?.dialogue ?? '');
+    // Sync layout fields
+    setPanelX(selectedPanel?.x ?? 0);
+    // Sync layout fields
+    setPanelY(selectedPanel?.y ?? 0);
+    // Sync layout fields
+    setPanelW(selectedPanel?.width ?? 50);
+    // Sync layout fields
+    setPanelH(selectedPanel?.height ?? 50);
   }, [selectedPanel?.id]);
 
   useEffect(() => {
@@ -477,6 +489,132 @@ export function StudioPage(): ReactElement {
   };
 
   /**
+   * Saves selected panel layout.
+   *
+   * @returns Promise resolved when complete.
+   */
+  const handleSaveLayout = async (): Promise<void> => {
+    if (!selectedPanelId) {
+      return;
+    }
+    // Save panel layout
+    await updatePanel(token, selectedPanelId, {
+      x: panelX,
+      y: panelY,
+      width: panelW,
+      height: panelH,
+    });
+    // Record evolution
+    recordEvolution();
+    // Persist signal
+    await recordSignal(token, { kind: 'layout', note: 'Updated panel layout' });
+  };
+
+  /**
+   * Exports the active project as a .mvx bundle.
+   *
+   * @returns Promise resolved when complete.
+   */
+  const handleExportMvx = async (): Promise<void> => {
+    if (!activeProject) {
+      return;
+    }
+    let bundle: unknown;
+    if (token) {
+      // Export via API
+      const response = await fetch(`/api/v1.0/projects/${activeProject.id}/export`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      bundle = await response.json();
+    } else {
+      // Export local bundle
+      bundle = {
+        format: 'mangaverse.mvx',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        project: activeProject,
+        pages: pages.map((page) => ({
+          ...page,
+          panels: page.id === activePageId ? panels : [],
+        })),
+        signals,
+      };
+    }
+    // Download .mvx file
+    // Serialize MVX bundle
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: 'application/vnd.mangaverse.mvx+json',
+    });
+    // Create download URL
+    const url = URL.createObjectURL(blob);
+    // Create temporary link
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${activeProject.title.replace(/[^a-z0-9-_]+/gi, '_')}.mvx`;
+    // Trigger download
+    link.click();
+    // Release object URL
+    URL.revokeObjectURL(url);
+  };
+
+  /**
+   * Imports a .mvx bundle.
+   *
+   * @param file - MVX file.
+   * @returns Promise resolved when complete.
+   */
+  const handleImportMvx = async (file: File): Promise<void> => {
+    // Read MVX file
+    const text = await file.text();
+    // Parse MVX bundle
+    const bundle = JSON.parse(text) as {
+      project?: { title?: string; premise?: string; style?: string };
+      pages?: Array<{
+        title?: string;
+        drawingData?: string | null;
+        panels?: Array<{
+          prompt?: string;
+          dialogue?: string;
+          x?: number;
+          y?: number;
+          width?: number;
+          height?: number;
+        }>;
+      }>;
+    };
+    if (!bundle.project?.title) {
+      return;
+    }
+    // Create project
+    await createProject(token, {
+      title: bundle.project.title,
+      premise: bundle.project.premise ?? '',
+      style: bundle.project.style ?? 'ink',
+    });
+    // Create pages and panels
+    for (const page of bundle.pages ?? []) {
+      // Create page
+      await createPage(token, page.title ?? 'Page');
+      const currentPageId = useProjectsStore.getState().activePageId;
+      for (const panel of page.panels ?? []) {
+        // Create panel
+        await createPanel(token, {
+          prompt: panel.prompt ?? '',
+          dialogue: panel.dialogue ?? '',
+          ...(panel.x !== undefined ? { x: panel.x } : {}),
+          ...(panel.y !== undefined ? { y: panel.y } : {}),
+          ...(panel.width !== undefined ? { width: panel.width } : {}),
+          ...(panel.height !== undefined ? { height: panel.height } : {}),
+        });
+      }
+      if (currentPageId && page.drawingData) {
+        // Restore drawing
+        await saveDrawing(token, page.drawingData);
+      }
+    }
+  };
+
+  /**
    * Deletes selected panel.
    *
    * @returns Promise resolved when complete.
@@ -807,6 +945,69 @@ export function StudioPage(): ReactElement {
                   className="mt-1 w-full px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm min-h-20"
                 />
               </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs text-gray-400">
+                  X
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={panelX}
+                    onChange={(event) => {
+                      setPanelX(Number(event.target.value));
+                    }}
+                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                  />
+                </label>
+                <label className="text-xs text-gray-400">
+                  Y
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={panelY}
+                    onChange={(event) => {
+                      setPanelY(Number(event.target.value));
+                    }}
+                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                  />
+                </label>
+                <label className="text-xs text-gray-400">
+                  W
+                  <input
+                    type="number"
+                    min={5}
+                    max={100}
+                    value={panelW}
+                    onChange={(event) => {
+                      setPanelW(Number(event.target.value));
+                    }}
+                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                  />
+                </label>
+                <label className="text-xs text-gray-400">
+                  H
+                  <input
+                    type="number"
+                    min={5}
+                    max={100}
+                    value={panelH}
+                    onChange={(event) => {
+                      setPanelH(Number(event.target.value));
+                    }}
+                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleSaveLayout();
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300"
+              >
+                Save layout
+              </button>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -858,6 +1059,32 @@ export function StudioPage(): ReactElement {
             >
               Hash provenance (local)
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                // Export MVX
+                void handleExportMvx();
+              }}
+              disabled={!activeProjectId}
+              className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
+            >
+              Export .mvx
+            </button>
+            <label className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center cursor-pointer">
+              Import .mvx
+              <input
+                type="file"
+                accept=".mvx,application/json"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    // Import MVX
+                    void handleImportMvx(file);
+                  }
+                }}
+              />
+            </label>
           </div>
 
           <div className="border-t border-white/10 pt-4">
