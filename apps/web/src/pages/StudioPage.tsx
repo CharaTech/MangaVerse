@@ -1866,9 +1866,58 @@ export function StudioPage(): ReactElement {
           </aside>
 
           <section
-            className={`${mobilePanel === 'canvas' ? 'block' : 'hidden'} lg:block bg-brand-surface border border-white/10 rounded-xl p-4`}
+            className={`${mobilePanel === 'canvas' ? 'block' : 'hidden'} lg:block bg-brand-surface border border-white/10 rounded-xl p-3 sm:p-4`}
           >
-            <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="lg:hidden sticky top-2 z-30 mb-3 rounded-xl border border-white/10 bg-brand-surface/95 backdrop-blur p-2">
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {TOOLS.map((tool) => (
+                  <button
+                    key={`mobile-${tool.id}`}
+                    type="button"
+                    onClick={() => {
+                      // Set active tool
+                      setActiveTool(tool.id);
+                    }}
+                    className={`shrink-0 px-3 py-2 rounded-lg border text-xs ${activeTool === tool.id ? 'border-primary/50 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
+                  >
+                    {tool.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Undo
+                    handleUndo();
+                  }}
+                  className="flex-1 px-3 py-2 rounded-lg border border-white/10 text-xs"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Redo
+                    handleRedo();
+                  }}
+                  className="flex-1 px-3 py-2 rounded-lg border border-white/10 text-xs"
+                >
+                  Redo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Reset artwork
+                    handleResetArtwork();
+                  }}
+                  className="flex-1 px-3 py-2 rounded-lg border border-red-500/30 text-red-300 text-xs"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <p className="text-xs text-gray-500">Manga Canvas</p>
                 <h1 className="font-display text-xl font-bold">
@@ -1975,7 +2024,7 @@ export function StudioPage(): ReactElement {
               </div>
             </div>
 
-            <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
+            <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-2 sm:p-4 flex justify-center max-h-[70vh] sm:max-h-none">
               <div
                 ref={pageRef}
                 className="relative bg-white rounded-sm shadow-2xl"
