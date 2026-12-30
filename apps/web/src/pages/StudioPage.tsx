@@ -189,6 +189,9 @@ export function StudioPage(): ReactElement {
   const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx' | 'video'>('image');
   const [aiAssetUrls, setAiAssetUrls] = useState<Record<string, string>>({});
   const [mobilePanel, setMobilePanel] = useState<'tools' | 'canvas' | 'inspector'>('canvas');
+  const [anchors, setAnchors] = useState<
+    Array<{ id: string; chain: string; status: string; hash: string; error: string | null }>
+  >([]);
   const [motionFps, setMotionFps] = useState(8);
   const [motionDuration, setMotionDuration] = useState(2);
   const [motionPlaying, setMotionPlaying] = useState(false);
@@ -548,6 +551,53 @@ export function StudioPage(): ReactElement {
     link.click();
     // Release object URL
     URL.revokeObjectURL(url);
+  };
+
+  /**
+   * Loads provenance anchors.
+   */
+  const handleLoadAnchors = async (): Promise<void> => {
+    if (!token) {
+      return;
+    }
+    // Fetch anchors
+    const response = await fetch('/api/v1.0/blockchain/anchors', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      return;
+    }
+    // Parse anchors
+    const payload = (await response.json()) as {
+      anchors: Array<{
+        id: string;
+        chain: string;
+        status: string;
+        hash: string;
+        error: string | null;
+      }>;
+    };
+    // Store anchors
+    setAnchors(payload.anchors);
+  };
+
+  /**
+   * Creates a provenance anchor.
+   *
+   * @param chain - Chain name.
+   */
+  const handleCreateAnchor = async (chain: 'algorand' | 'hedera'): Promise<void> => {
+    if (!token || !activeProjectId) {
+      return;
+    }
+    // Create anchor
+    await fetch('/api/v1.0/blockchain/anchors', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ projectId: activeProjectId, chain }),
+    });
+    // Reload anchors
+    await handleLoadAnchors();
   };
 
   /**
@@ -2548,6 +2598,49 @@ export function StudioPage(): ReactElement {
               >
                 Hash provenance (local)
               </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCreateAnchor('algorand');
+                  }}
+                  disabled={!activeProjectId || !token}
+                  className="px-2 py-2 rounded-lg border border-white/10 text-[11px] text-gray-300 disabled:opacity-40"
+                >
+                  Anchor (Algorand)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCreateAnchor('hedera');
+                  }}
+                  disabled={!activeProjectId || !token}
+                  className="px-2 py-2 rounded-lg border border-white/10 text-[11px] text-gray-300 disabled:opacity-40"
+                >
+                  Anchor (Hedera)
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleLoadAnchors();
+                }}
+                disabled={!token}
+                className="w-full px-2 py-2 rounded-lg border border-white/10 text-[11px] text-gray-400 disabled:opacity-40"
+              >
+                Refresh anchors
+              </button>
+              {anchors.slice(0, 3).map((anchor) => (
+                <div
+                  key={anchor.id}
+                  className="text-[10px] text-gray-500 border border-white/10 rounded p-2"
+                >
+                  <p>
+                    {anchor.chain} · {anchor.status}
+                  </p>
+                  {anchor.error && <p className="text-red-300">{anchor.error}</p>}
+                </div>
+              ))}
               <button
                 type="button"
                 onClick={() => {

@@ -7,11 +7,13 @@ import { loadConfig } from './config.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { createAiRouter } from './routes/ai.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createBlockchainRouter } from './routes/blockchain.js';
 import { createHealthRouter } from './routes/health.js';
 import type { HealthDependencies } from './routes/health.js';
 import { createMangaRouter } from './routes/manga.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { InMemoryAiJobStore, type AiJobStore } from './services/ai-job-store.js';
+import type { SqliteAnchorStore } from './services/anchor-store.js';
 import type { SqliteMangaStore } from './services/manga-store-sqlite.js';
 import {
   InMemoryProjectStore,
@@ -232,6 +234,8 @@ export interface AppDependencies {
   mangas?: SqliteMangaStore;
   /** AI job store implementation. */
   aiJobs?: AiJobStore;
+  /** Anchor store implementation. */
+  anchors?: SqliteAnchorStore;
   /** Health/readiness dependency checks. */
   health?: HealthDependencies;
 }
@@ -274,6 +278,11 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   const aiJobs = dependencies.aiJobs ?? new InMemoryAiJobStore();
   // Mount AI router
   app.use('/api/v1.0/ai', createAiRouter(config, aiJobs));
+  // Mount blockchain endpoints (authenticated)
+  if (dependencies.anchors) {
+    // Mount blockchain router
+    app.use('/api/v1.0/blockchain', createBlockchainRouter(config, projects, dependencies.anchors));
+  }
 
   // Central error handler (must be registered last)
   app.use(errorHandler);

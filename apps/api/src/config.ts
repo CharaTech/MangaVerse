@@ -37,6 +37,12 @@ export interface ApiConfig {
   comfyUiUrl: string | null;
   /** Managed ComfyUI/LTX auth token (optional). */
   comfyUiToken: string | null;
+  /** Algorand algod URL (optional). */
+  algorandAlgodUrl: string | null;
+  /** Algorand algod token (optional). */
+  algorandAlgodToken: string | null;
+  /** Hedera network/mirror config (optional). */
+  hederaNetwork: string | null;
 }
 
 /**
@@ -79,6 +85,12 @@ export function loadConfig(): ApiConfig {
   const comfyUiUrl = process.env['COMFYUI_URL'] ?? null;
   // Resolve optional ComfyUI/LTX token
   const comfyUiToken = process.env['COMFYUI_TOKEN'] ?? null;
+  // Resolve optional Algorand algod URL
+  const algorandAlgodUrl = process.env['ALGORAND_ALGOD_URL'] ?? null;
+  // Resolve optional Algorand algod token
+  const algorandAlgodToken = process.env['ALGORAND_ALGOD_TOKEN'] ?? null;
+  // Resolve optional Hedera network
+  const hederaNetwork = process.env['HEDERA_NETWORK'] ?? null;
 
   return {
     port,
@@ -98,5 +110,8 @@ export function loadConfig(): ApiConfig {
     ipfsAuthToken,
     comfyUiUrl,
     comfyUiToken,
+    algorandAlgodUrl,
+    algorandAlgodToken,
+    hederaNetwork,
   };
 }

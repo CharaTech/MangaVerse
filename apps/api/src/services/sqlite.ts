@@ -145,5 +145,21 @@ export function openDatabase(filename: string): DatabaseSync {
   } catch {
     // Column already exists
   }
+  // Create provenance anchors table
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS provenance_anchors (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      status TEXT NOT NULL,
+      tx_id TEXT,
+      error TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    );
+  `);
   return database;
 }
