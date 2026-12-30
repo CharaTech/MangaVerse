@@ -175,6 +175,8 @@ export function StudioPage(): ReactElement {
   const [fxColor, setFxColor] = useState('#111111');
   const [fxSecondary, setFxSecondary] = useState('#ffffff');
   const [fxOpacity, setFxOpacity] = useState(0.35);
+  const [fxWidth, setFxWidth] = useState(2);
+  const [toneGap, setToneGap] = useState(6);
 
   useEffect(() => {
     if (token) {
@@ -476,13 +478,15 @@ export function StudioPage(): ReactElement {
       void recordSignal(token, { kind: 'draw', note: 'Added speech bubble' });
     }
     if (activeTool === 'speedline') {
-      // Draw manga speed lines
+      // Draw speed lines
       context.globalCompositeOperation = 'source-over';
-      context.strokeStyle = strokeColor;
-      context.lineWidth = 1.5;
-      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 24) {
+      context.strokeStyle = fxColor;
+      context.lineWidth = fxWidth;
+      const count = Math.max(8, fxIntensity);
+      for (let index = 0; index < count; index += 1) {
+        const angle = (index / count) * Math.PI * 2;
         const inner = 30;
-        const outer = 140;
+        const outer = 60 + fxIntensity * 4;
         // Draw/update canvas
         context.beginPath();
         // Draw/update canvas
@@ -521,7 +525,7 @@ export function StudioPage(): ReactElement {
           context.moveTo(point.x + Math.cos(angle) * inner, point.y + Math.sin(angle) * inner);
           // Draw to outer radius
           context.lineTo(point.x + Math.cos(angle) * maxR, point.y + Math.sin(angle) * maxR);
-          context.lineWidth = 1 + (index % 3);
+          context.lineWidth = Math.max(1, fxWidth + (index % 2));
           // Stroke burst line
           context.stroke();
         }
@@ -535,7 +539,7 @@ export function StudioPage(): ReactElement {
           context.moveTo(0, lineY);
           // End line
           context.lineTo(canvas.width, lineY + (index % 2 === 0 ? 2 : -2));
-          context.lineWidth = 1;
+          context.lineWidth = Math.max(1, fxWidth - 1);
           // Stroke speed line
           context.stroke();
         }
@@ -549,7 +553,7 @@ export function StudioPage(): ReactElement {
           context.moveTo(lineX, 0);
           // End line
           context.lineTo(lineX + (index % 2 === 0 ? 2 : -2), canvas.height);
-          context.lineWidth = 1;
+          context.lineWidth = Math.max(1, fxWidth - 1);
           // Stroke speed line
           context.stroke();
         }
@@ -566,7 +570,7 @@ export function StudioPage(): ReactElement {
           context.moveTo(index, 0);
           // End line
           context.lineTo(index + canvas.height, canvas.height);
-          context.lineWidth = 1.2;
+          context.lineWidth = Math.max(1, fxWidth - 0.5);
           // Stroke diagonal line
           context.stroke();
         }
@@ -687,7 +691,8 @@ export function StudioPage(): ReactElement {
    * @param event - Pointer event.
    */
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    const canvas = canvasRef.current;
+    // Get active layer canvas
+    const canvas = getActiveCanvas();
     const context = canvas?.getContext('2d');
     if (!canvas || !context || !drawingRef.current || !startRef.current) {
       return;
@@ -699,6 +704,23 @@ export function StudioPage(): ReactElement {
       context.lineTo(point.x, point.y);
       // Draw/update canvas
       context.stroke();
+      return;
+    }
+    if (activeTool === 'tone') {
+      // Paint screentone dots
+      context.fillStyle = strokeColor;
+      const radius = strokeSize * 2;
+      for (let offsetY = -radius; offsetY <= radius; offsetY += toneGap) {
+        for (let offsetX = -radius; offsetX <= radius; offsetX += toneGap) {
+          // Draw tone dot
+          context.fillRect(
+            point.x + offsetX,
+            point.y + offsetY,
+            Math.max(1, toneGap / 3),
+            Math.max(1, toneGap / 3)
+          );
+        }
+      }
       return;
     }
     if (snapshotRef.current) {
@@ -1504,6 +1526,20 @@ export function StudioPage(): ReactElement {
                   </label>
                 </div>
                 <label className="block text-xs text-gray-400">
+                  Line width: {fxWidth}px
+                  <input
+                    type="range"
+                    min={1}
+                    max={12}
+                    value={fxWidth}
+                    onChange={(event) => {
+                      // Update FX line width
+                      setFxWidth(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <label className="block text-xs text-gray-400">
                   Opacity: {Math.round(fxOpacity * 100)}%
                   <input
                     type="range"
@@ -1511,6 +1547,7 @@ export function StudioPage(): ReactElement {
                     max={100}
                     value={Math.round(fxOpacity * 100)}
                     onChange={(event) => {
+                      // Update FX opacity
                       setFxOpacity(Number(event.target.value) / 100);
                     }}
                     className="w-full"
@@ -1519,6 +1556,32 @@ export function StudioPage(): ReactElement {
                 <p className="text-[10px] text-gray-500">
                   Select FX tool, then click canvas to apply background/action effects (burst,
                   speed, halftone, vignette, impact). Use layers for non-destructive composition.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {activeTool === 'tone' && (
+            <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tone Studio</p>
+              <div className="space-y-2">
+                <label className="block text-xs text-gray-400">
+                  Dot gap: {toneGap}px
+                  <input
+                    type="range"
+                    min={3}
+                    max={16}
+                    value={toneGap}
+                    onChange={(event) => {
+                      // Update tone gap
+                      setToneGap(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <p className="text-[10px] text-gray-500">
+                  Drag on canvas to paint screentone dots. Size controls brush area; gap controls
+                  texture density.
                 </p>
               </div>
             </div>
