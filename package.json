@@ -10,7 +10,8 @@
   },
   "scripts": {
     "prepare": "husky",
-    "dev": "pnpm --filter @mangaverse/web dev",
+    "dev": "pnpm --parallel --filter @mangaverse/api --filter @mangaverse/web run dev",
+    "dev:web": "pnpm --filter @mangaverse/web dev",
     "dev:api": "pnpm --filter @mangaverse/api dev",
     "build": "pnpm --filter @mangaverse/web build",
     "build:development": "pnpm --filter @mangaverse/web build:development",
