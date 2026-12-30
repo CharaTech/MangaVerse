@@ -63,6 +63,7 @@ async function runFalGeneration(
   }
   // Call Fal queue endpoint
   const response = await fetch('https://queue.fal.run/fal-ai/fast-sdxl', {
+    signal: AbortSignal.timeout(30000),
     method: 'POST',
     headers: {
       Authorization: `Key ${config.falKey}`,
@@ -96,6 +97,7 @@ async function runFalGeneration(
       // Fetch queued result
       const pollResponse = await fetch(pollUrl, {
         headers: { Authorization: `Key ${config.falKey}` },
+        signal: AbortSignal.timeout(15000),
       });
       if (!pollResponse.ok) {
         continue;
@@ -205,6 +207,7 @@ async function runElevenLabsGeneration(
       : { text: request.prompt, model_id: 'eleven_multilingual_v2' };
   // Call ElevenLabs API
   const response = await fetch(endpoint, {
+    signal: AbortSignal.timeout(60000),
     method: 'POST',
     headers: {
       'xi-api-key': config.elevenLabsApiKey,

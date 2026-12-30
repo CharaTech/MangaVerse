@@ -76,11 +76,19 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
       throw badRequest('Invalid AI job payload.');
     }
     // Apply basic guardrail
-    const recentJobs = jobs
-      .listByOwner(ownerId)
-      .filter((jobItem) => Date.now() - Date.parse(jobItem.createdAt) < 5 * 60 * 1000);
+    const ownerJobs = jobs.listByOwner(ownerId);
+    const recentJobs = ownerJobs.filter(
+      (jobItem) => Date.now() - Date.parse(jobItem.createdAt) < 5 * 60 * 1000
+    );
     if (recentJobs.length >= 10) {
       throw badRequest('AI rate limit exceeded. Please wait before creating more jobs.');
+    }
+    // Apply daily quota guardrail
+    const dailyJobs = ownerJobs.filter(
+      (jobItem) => Date.now() - Date.parse(jobItem.createdAt) < 24 * 60 * 60 * 1000
+    );
+    if (dailyJobs.length >= 100) {
+      throw badRequest('Daily AI quota exceeded.');
     }
     // Validate provider/kind compatibility
     if (parsed.data.provider === 'elevenlabs' && parsed.data.kind === 'image') {
