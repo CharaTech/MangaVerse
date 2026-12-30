@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import type { Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -6,6 +9,7 @@ import type { ApiConfig } from '../config.js';
 import { badRequest, unauthorized } from '../errors.js';
 import type { AuthenticatedRequest } from '../middleware/require-auth.js';
 import { requireAuth } from '../middleware/require-auth.js';
+import { storeBinaryAsset, storeRemoteAsset } from '../services/ai-assets.js';
 import type { AiJobStore } from '../services/ai-job-store.js';
 import { runAiGeneration } from '../services/ai-providers.js';
 
@@ -84,6 +88,25 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
       try {
         // Execute provider call
         const generationResult = await runAiGeneration(config, parsed.data);
+        let storedUrl = generationResult.resultUrl ?? null;
+        if (generationResult.status === 'completed' && generationResult.resultBytes) {
+          // Store binary asset
+          const stored = await storeBinaryAsset({
+            baseDir: path.dirname(config.databasePath),
+            jobId: job.id,
+            bytes: generationResult.resultBytes,
+            mimeType: generationResult.mimeType ?? 'application/octet-stream',
+          });
+          storedUrl = stored.urlPath;
+        } else if (generationResult.status === 'completed' && generationResult.resultUrl) {
+          // Store remote asset locally
+          const stored = await storeRemoteAsset({
+            baseDir: path.dirname(config.databasePath),
+            jobId: job.id,
+            sourceUrl: generationResult.resultUrl,
+          });
+          storedUrl = stored.urlPath;
+        }
         // Store result
         jobs.update(job.id, {
           status:
@@ -92,7 +115,7 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
               : generationResult.status === 'not_configured'
                 ? 'not_configured'
                 : 'failed',
-          resultUrl: generationResult.resultUrl ?? null,
+          resultUrl: storedUrl,
           error: generationResult.error ?? null,
         });
       } catch (error) {
@@ -110,5 +133,25 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
     response.status(202).json({ job: current });
   });
 
+  // Serve stored AI asset
+  router.get('/assets/:fileName', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Resolve file path safely
+    const fileName = String(request.params['fileName'] ?? '');
+    if (!/^[a-zA-Z0-9._-]+$/.test(fileName)) {
+      throw badRequest('Invalid asset name.');
+    }
+    // Resolve asset path
+    const filePath = path.join(path.dirname(config.databasePath), 'ai-assets', fileName);
+    if (!fs.existsSync(filePath)) {
+      throw badRequest('Asset not found.');
+    }
+    // Serve file
+    // Send asset file
+    response.sendFile(path.resolve(filePath));
+  });
   return router;
 }

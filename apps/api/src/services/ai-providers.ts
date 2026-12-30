@@ -18,6 +18,10 @@ export interface AiGenerationResult {
   resultUrl?: string;
   /** Error message when failed/not configured. */
   error?: string;
+  /** Binary result bytes when provider returns a file. */
+  resultBytes?: Buffer;
+  /** MIME type for binary result. */
+  mimeType?: string;
 }
 
 /**
@@ -189,9 +193,11 @@ async function runElevenLabsGeneration(
     const text = await response.text();
     return { status: 'failed', error: `ElevenLabs request failed: ${text.slice(0, 200)}` };
   }
-  // Return audio as data URL placeholder is not safe; report completed without fake URL
+  // Return audio bytes for storage
+  const bytes = Buffer.from(await response.arrayBuffer());
   return {
-    status: 'failed',
-    error: 'ElevenLabs returned audio bytes; binary asset storage is not wired yet (no fake URL).',
+    status: 'completed',
+    resultBytes: bytes,
+    mimeType: response.headers.get('content-type') ?? 'audio/mpeg',
   };
 }

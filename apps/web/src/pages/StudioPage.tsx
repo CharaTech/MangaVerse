@@ -185,6 +185,7 @@ export function StudioPage(): ReactElement {
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiProvider, setAiProvider] = useState<'fal' | 'replicate' | 'elevenlabs'>('fal');
   const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx'>('image');
+  const [aiAssetUrls, setAiAssetUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (token) {
@@ -385,6 +386,69 @@ export function StudioPage(): ReactElement {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
     };
     image.src = previous;
+  };
+
+  /**
+   * Loads an AI asset preview.
+   *
+   * @param jobId - Job id.
+   * @param resultUrl - Result URL.
+   */
+  const handleLoadAiAsset = async (jobId: string, resultUrl: string): Promise<void> => {
+    if (!token) {
+      return;
+    }
+    // Fetch asset with auth
+    // Request asset
+    const response = await fetch(resultUrl, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) {
+      return;
+    }
+    // Create object URL
+    // Read response blob
+    const blob = await response.blob();
+    // Create preview URL
+    const objectUrl = URL.createObjectURL(blob);
+    // Store preview URL
+    setAiAssetUrls((prev) => ({ ...prev, [jobId]: objectUrl }));
+  };
+
+  /**
+   * Applies an AI image result to the active layer.
+   *
+   * @param resultUrl - Result URL.
+   */
+  const handleApplyAiImage = async (resultUrl: string): Promise<void> => {
+    if (!token) {
+      return;
+    }
+    // Get active canvas
+    const canvas = getActiveCanvas();
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) {
+      return;
+    }
+    // Fetch image asset
+    // Request image asset
+    const response = await fetch(resultUrl, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) {
+      return;
+    }
+    // Load image
+    // Read response blob
+    const blob = await response.blob();
+    // Create object URL
+    const objectUrl = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => {
+      // Draw image onto active layer
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      // Persist drawing
+      void saveDrawing(token, serializeDrawing());
+      // Release object URL
+      URL.revokeObjectURL(objectUrl);
+    };
+    image.src = objectUrl;
   };
 
   /**
@@ -1707,11 +1771,11 @@ export function StudioPage(): ReactElement {
                 Real adapter-backed jobs only. No fake outputs. If keys are missing, job returns
                 not_configured.
               </p>
-              <div className="space-y-2 max-h-40 overflow-auto">
+              <div className="space-y-2 max-h-56 overflow-auto">
                 {aiJobs.slice(0, 5).map((job) => (
                   <div
                     key={job.id}
-                    className="rounded border border-white/10 p-2 text-[11px] text-gray-300"
+                    className="rounded border border-white/10 p-2 text-[11px] text-gray-300 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span>
@@ -1719,23 +1783,48 @@ export function StudioPage(): ReactElement {
                       </span>
                       <span className="text-gray-500">{job.status}</span>
                     </div>
-                    {job.error && <p className="text-red-300 mt-1">{job.error}</p>}
-                    {job.resultUrl && (
-                      <a
-                        className="text-primary underline mt-1 block break-all"
-                        href={job.resultUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                    {job.error && <p className="text-red-300">{job.error}</p>}
+                    {job.resultUrl && !aiAssetUrls[job.id] && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Load AI asset preview
+                          void handleLoadAiAsset(job.id, job.resultUrl as string);
+                        }}
+                        className="text-primary underline"
                       >
-                        Result
-                      </a>
+                        Load preview
+                      </button>
+                    )}
+                    {aiAssetUrls[job.id] && job.kind === 'image' && (
+                      <img
+                        src={aiAssetUrls[job.id]}
+                        alt="AI result"
+                        className="w-full rounded border border-white/10"
+                      />
+                    )}
+                    {aiAssetUrls[job.id] && job.kind !== 'image' && (
+                      <audio controls src={aiAssetUrls[job.id]} className="w-full" />
+                    )}
+                    {job.resultUrl && job.kind === 'image' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Apply AI image to active layer
+                          void handleApplyAiImage(job.resultUrl as string);
+                        }}
+                        className="text-secondary underline"
+                      >
+                        Apply to active layer
+                      </button>
                     )}
                     <button
                       type="button"
                       onClick={() => {
+                        // Refresh AI job
                         void refreshAiJob(token, job.id);
                       }}
-                      className="mt-1 text-gray-400 underline"
+                      className="text-gray-400 underline"
                     >
                       Refresh
                     </button>
