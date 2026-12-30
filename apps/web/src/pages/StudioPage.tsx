@@ -189,6 +189,10 @@ export function StudioPage(): ReactElement {
   const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx' | 'video'>('image');
   const [aiAssetUrls, setAiAssetUrls] = useState<Record<string, string>>({});
   const [mobilePanel, setMobilePanel] = useState<'tools' | 'canvas' | 'inspector'>('canvas');
+  const [motionFps, setMotionFps] = useState(8);
+  const [motionDuration, setMotionDuration] = useState(2);
+  const [motionPlaying, setMotionPlaying] = useState(false);
+  const [motionFrame, setMotionFrame] = useState(0);
 
   useEffect(() => {
     if (token) {
@@ -205,6 +209,35 @@ export function StudioPage(): ReactElement {
   const activeProject = projects.find((project) => project.id === activeProjectId) ?? null;
   const activePage = pages.find((page) => page.id === activePageId) ?? null;
   const selectedPanel = panels.find((panel) => panel.id === selectedPanelId) ?? null;
+
+  useEffect(() => {
+    if (!motionPlaying || pages.length === 0) {
+      return;
+    }
+    // Advance motion frame
+    const timer = window.setInterval(
+      () => {
+        setMotionFrame((prev) => (prev + 1) % pages.length);
+      },
+      Math.max(100, 1000 / motionFps)
+    );
+    return () => {
+      // Stop timer
+      window.clearInterval(timer);
+    };
+  }, [motionPlaying, pages.length, motionFps]);
+
+  useEffect(() => {
+    if (!motionPlaying) {
+      return;
+    }
+    const framePage = pages[motionFrame];
+    if (!framePage) {
+      return;
+    }
+    // Select frame page
+    void selectPage(token, framePage.id);
+  }, [motionFrame, motionPlaying, pages, selectPage, token]);
 
   useEffect(() => {
     // Sync editor fields when selected panel changes
@@ -1430,6 +1463,73 @@ export function StudioPage(): ReactElement {
             </div>
 
             <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Motion (L5)</p>
+              <div className="space-y-2 mb-4">
+                <label className="block text-xs text-gray-400">
+                  FPS: {motionFps}
+                  <input
+                    type="range"
+                    min={1}
+                    max={24}
+                    value={motionFps}
+                    onChange={(event) => {
+                      setMotionFps(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <label className="block text-xs text-gray-400">
+                  Frame duration: {motionDuration}s
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    value={motionDuration}
+                    onChange={(event) => {
+                      setMotionDuration(Number(event.target.value));
+                    }}
+                    className="w-full"
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMotionPlaying((prev) => !prev);
+                    }}
+                    className="flex-1 px-3 py-2 rounded-lg border border-white/10 text-xs"
+                  >
+                    {motionPlaying ? 'Stop preview' : 'Play preview'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMotionFrame(0);
+                    }}
+                    className="px-3 py-2 rounded-lg border border-white/10 text-xs"
+                  >
+                    Reset
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Create motion video job
+                    const prompt = `Animate manga sequence: project ${activeProject?.title ?? ''}; pages ${pages.map((page) => page.title).join(', ')}; fps ${motionFps}; duration ${motionDuration}s per frame.`;
+                    setAiProvider('comfyui');
+                    setAiKind('video');
+                    setAiPrompt(prompt);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg bg-secondary/20 text-secondary text-xs"
+                >
+                  Prepare video job
+                </button>
+                <p className="text-[10px] text-gray-500">
+                  Preview cycles pages locally. Video render uses ComfyUI/LTX adapter (config-gated,
+                  no fake output).
+                </p>
+              </div>
+
               <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tools</p>
               <div className="grid grid-cols-2 gap-2">
                 {TOOLS.map((tool) => (
