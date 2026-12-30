@@ -1315,7 +1315,7 @@ export function StudioPage(): ReactElement {
 
   return (
     <main className="min-h-[calc(100vh-140px)] px-4 py-6">
-      <div className="max-w-[1700px] mx-auto grid lg:grid-cols-[260px_1fr_320px] gap-4">
+      <div className="max-w-[1700px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr_320px] gap-4">
         <aside className="bg-brand-surface border border-white/10 rounded-xl p-4 space-y-4">
           <div>
             <p className="text-xs text-primary tracking-[0.2em] uppercase">Projects</p>
@@ -1918,7 +1918,7 @@ export function StudioPage(): ReactElement {
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(['sketch', 'tones', 'ink'] as const).map((name) => (
                 <div key={`cfg-${name}`} className="rounded border border-white/10 p-2 space-y-1">
                   <label className="text-[10px] text-gray-400 flex items-center gap-1">
