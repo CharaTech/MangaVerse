@@ -25,6 +25,14 @@ export interface ApiConfig {
   replicateApiToken: string | null;
   /** ElevenLabs API key (optional). */
   elevenLabsApiKey: string | null;
+  /** Cloudinary cloud name (optional). */
+  cloudinaryCloudName: string | null;
+  /** Cloudinary upload preset (optional). */
+  cloudinaryUploadPreset: string | null;
+  /** IPFS upload endpoint (optional). */
+  ipfsUploadUrl: string | null;
+  /** IPFS auth token (optional). */
+  ipfsAuthToken: string | null;
 }
 
 /**
@@ -55,6 +63,14 @@ export function loadConfig(): ApiConfig {
   const replicateApiToken = process.env['REPLICATE_API_TOKEN'] ?? null;
   // Resolve optional ElevenLabs API key
   const elevenLabsApiKey = process.env['ELEVENLABS_API_KEY'] ?? null;
+  // Resolve optional Cloudinary config
+  const cloudinaryCloudName = process.env['CLOUDINARY_CLOUD_NAME'] ?? null;
+  // Resolve optional Cloudinary preset
+  const cloudinaryUploadPreset = process.env['CLOUDINARY_UPLOAD_PRESET'] ?? null;
+  // Resolve optional IPFS upload URL
+  const ipfsUploadUrl = process.env['IPFS_UPLOAD_URL'] ?? null;
+  // Resolve optional IPFS auth token
+  const ipfsAuthToken = process.env['IPFS_AUTH_TOKEN'] ?? null;
 
   return {
     port,
@@ -68,5 +84,9 @@ export function loadConfig(): ApiConfig {
     falKey,
     replicateApiToken,
     elevenLabsApiKey,
+    cloudinaryCloudName,
+    cloudinaryUploadPreset,
+    ipfsUploadUrl,
+    ipfsAuthToken,
   };
 }

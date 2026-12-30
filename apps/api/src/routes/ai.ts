@@ -115,6 +115,7 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
         if (generationResult.status === 'completed' && generationResult.resultBytes) {
           // Store binary asset
           const stored = await storeBinaryAsset({
+            config,
             baseDir: path.dirname(config.databasePath),
             jobId: job.id,
             bytes: generationResult.resultBytes,
@@ -124,6 +125,7 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
         } else if (generationResult.status === 'completed' && generationResult.resultUrl) {
           // Store remote asset locally
           const stored = await storeRemoteAsset({
+            config,
             baseDir: path.dirname(config.databasePath),
             jobId: job.id,
             sourceUrl: generationResult.resultUrl,
