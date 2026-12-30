@@ -83,13 +83,44 @@ export function ReaderPage(): ReactElement {
                 className="relative bg-white rounded-sm shadow-2xl"
                 style={{ width: '720px', height: '1020px' }}
               >
-                {bundle.page.drawingData && (
-                  <img
-                    src={bundle.page.drawingData}
-                    alt={bundle.page.title}
-                    className="absolute inset-0 w-full h-full"
-                  />
-                )}
+                {(() => {
+                  const drawingData = bundle.page.drawingData;
+                  if (!drawingData) {
+                    return null;
+                  }
+                  try {
+                    // Parse layered drawing
+                    const parsed = JSON.parse(drawingData) as {
+                      v?: number;
+                      layers?: Record<string, string | null>;
+                    };
+                    if (parsed.v === 2 && parsed.layers) {
+                      return (['sketch', 'tones', 'ink'] as const).map((name) => {
+                        const source = parsed.layers?.[name];
+                        if (!source) {
+                          return null;
+                        }
+                        return (
+                          <img
+                            key={name}
+                            src={source}
+                            alt={`${bundle.page.title}-${name}`}
+                            className="absolute inset-0 w-full h-full"
+                          />
+                        );
+                      });
+                    }
+                  } catch {
+                    // Legacy drawing format
+                  }
+                  return (
+                    <img
+                      src={drawingData}
+                      alt={bundle.page.title}
+                      className="absolute inset-0 w-full h-full"
+                    />
+                  );
+                })()}
                 {bundle.panels.map((panel) => (
                   <div
                     key={panel.id}

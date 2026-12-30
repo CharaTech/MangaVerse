@@ -120,6 +120,8 @@ export function StudioPage(): ReactElement {
   const [panelH, setPanelH] = useState(50);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sketchCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tonesCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const snapshotRef = useRef<ImageData | null>(null);
@@ -134,6 +136,8 @@ export function StudioPage(): ReactElement {
     originW: number;
     originH: number;
   } | null>(null);
+  const [activeLayer, setActiveLayer] = useState<'sketch' | 'ink' | 'tones'>('ink');
+  const [visibleLayers, setVisibleLayers] = useState({ sketch: true, ink: true, tones: true });
 
   useEffect(() => {
     if (token) {
@@ -165,47 +169,137 @@ export function StudioPage(): ReactElement {
   }, [selectedPanel?.id]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) {
-      return;
-    }
-    // Perform action
-    const context = canvas.getContext('2d');
-    if (!context) {
-      return;
-    }
-    // Reset canvas
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#ffffff';
-    // Perform action
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    const layerCanvases = {
+      sketch: sketchCanvasRef.current,
+      ink: canvasRef.current,
+      tones: tonesCanvasRef.current,
+    };
+    // Clear all layers
+    (Object.keys(layerCanvases) as Array<'sketch' | 'ink' | 'tones'>).forEach((name) => {
+      const layerCanvas = layerCanvases[name];
+      if (!layerCanvas) {
+        return;
+      }
+      // Get layer context
+      const layerContext = layerCanvas.getContext('2d');
+      if (!layerContext) {
+        return;
+      }
+      // Clear layer
+      layerContext.clearRect(0, 0, layerCanvas.width, layerCanvas.height);
+      if (name === 'ink') {
+        // Fill ink background
+        layerContext.fillStyle = '#ffffff';
+        // Fill ink background
+        layerContext.fillRect(0, 0, layerCanvas.width, layerCanvas.height);
+      }
+    });
+
     const drawingData = activePage?.drawingData;
     if (drawingData) {
-      // Load saved drawing
-      const image = new Image();
-      image.onload = () => {
-        // Draw saved image
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      };
-      image.src = drawingData;
+      try {
+        // Parse layered drawing
+        const parsed = JSON.parse(drawingData) as {
+          v?: number;
+          layers?: Record<string, string | null>;
+        };
+        if (parsed.v === 2 && parsed.layers) {
+          // Load each layer
+          (Object.keys(layerCanvases) as Array<'sketch' | 'ink' | 'tones'>).forEach((name) => {
+            const source = parsed.layers?.[name];
+            const layerCanvas = layerCanvases[name];
+            if (!source || !layerCanvas) {
+              return;
+            }
+            // Get layer context
+            const layerContext = layerCanvas.getContext('2d');
+            if (!layerContext) {
+              return;
+            }
+            // Load layer image
+            const image = new Image();
+            image.onload = () => {
+              // Draw layer image
+              layerContext.clearRect(0, 0, layerCanvas.width, layerCanvas.height);
+              if (name === 'ink') {
+                // Fill ink background
+                layerContext.fillStyle = '#ffffff';
+                // Fill ink background
+                layerContext.fillRect(0, 0, layerCanvas.width, layerCanvas.height);
+              }
+              // Draw layer image
+              layerContext.drawImage(image, 0, 0, layerCanvas.width, layerCanvas.height);
+            };
+            image.src = source;
+          });
+        } else {
+          throw new Error('legacy');
+        }
+      } catch {
+        // Legacy single-image drawing
+        const inkCanvas = canvasRef.current;
+        const inkContext = inkCanvas?.getContext('2d');
+        if (inkCanvas && inkContext) {
+          // Load legacy image
+          const image = new Image();
+          image.onload = () => {
+            // Draw legacy image
+            inkContext.drawImage(image, 0, 0, inkCanvas.width, inkCanvas.height);
+          };
+          image.src = drawingData;
+        }
+      }
     }
     // Reset history for page switch
     setUndoStack([]);
-    // Draw/update canvas
+    // Reset redo stack
     setRedoStack([]);
   }, [activePage?.id, activePage?.drawingData]);
+
+  /**
+   * Gets active layer canvas.
+   *
+   * @returns Active canvas.
+   */
+  const getActiveCanvas = (): HTMLCanvasElement | null => {
+    if (activeLayer === 'sketch') {
+      return sketchCanvasRef.current;
+    }
+    if (activeLayer === 'tones') {
+      return tonesCanvasRef.current;
+    }
+    return canvasRef.current;
+  };
+
+  /**
+   * Serializes all layers to drawing data.
+   *
+   * @returns Serialized drawing data.
+   */
+  const serializeDrawing = (): string => {
+    // Build layered drawing payload
+    return JSON.stringify({
+      v: 2,
+      layers: {
+        sketch: sketchCanvasRef.current?.toDataURL('image/png') ?? null,
+        ink: canvasRef.current?.toDataURL('image/png') ?? null,
+        tones: tonesCanvasRef.current?.toDataURL('image/png') ?? null,
+      },
+    });
+  };
 
   /**
    * Pushes undo snapshot.
    */
   const pushUndo = (): void => {
-    const canvas = canvasRef.current;
+    // Get active layer canvas
+    const canvas = getActiveCanvas();
     if (!canvas) {
       return;
     }
     // Save current canvas state
     setUndoStack((stack) => [...stack.slice(-20), canvas.toDataURL('image/png')]);
-    // Draw/update canvas
+    // Reset redo stack
     setRedoStack([]);
   };
 
@@ -213,7 +307,8 @@ export function StudioPage(): ReactElement {
    * Handles undo.
    */
   const handleUndo = (): void => {
-    const canvas = canvasRef.current;
+    // Get active layer canvas
+    const canvas = getActiveCanvas();
     const context = canvas?.getContext('2d');
     if (!canvas || !context || undoStack.length === 0) {
       return;
@@ -224,13 +319,19 @@ export function StudioPage(): ReactElement {
     }
     // Save current to redo
     setRedoStack((stack) => [...stack, canvas.toDataURL('image/png')]);
-    // Draw/update canvas
+    // Pop undo stack
     setUndoStack((stack) => stack.slice(0, -1));
     // Restore previous
     const image = new Image();
     image.onload = () => {
       // Restore canvas
       context.clearRect(0, 0, canvas.width, canvas.height);
+      if (activeLayer === 'ink') {
+        // Fill ink background
+        context.fillStyle = '#ffffff';
+        // Fill ink background
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      }
       // Draw/update canvas
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
     };
@@ -241,7 +342,8 @@ export function StudioPage(): ReactElement {
    * Handles redo.
    */
   const handleRedo = (): void => {
-    const canvas = canvasRef.current;
+    // Get active layer canvas
+    const canvas = getActiveCanvas();
     const context = canvas?.getContext('2d');
     if (!canvas || !context || redoStack.length === 0) {
       return;
@@ -252,13 +354,19 @@ export function StudioPage(): ReactElement {
     }
     // Save current to undo
     setUndoStack((stack) => [...stack, canvas.toDataURL('image/png')]);
-    // Draw/update canvas
+    // Pop redo stack
     setRedoStack((stack) => stack.slice(0, -1));
     // Restore next
     const image = new Image();
     image.onload = () => {
       // Restore canvas
       context.clearRect(0, 0, canvas.width, canvas.height);
+      if (activeLayer === 'ink') {
+        // Fill ink background
+        context.fillStyle = '#ffffff';
+        // Fill ink background
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      }
       // Draw/update canvas
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
     };
@@ -271,7 +379,8 @@ export function StudioPage(): ReactElement {
    * @param event - Pointer event.
    */
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    const canvas = canvasRef.current;
+    // Get active layer canvas
+    const canvas = getActiveCanvas();
     const context = canvas?.getContext('2d');
     if (!canvas || !context || activeTool === 'select') {
       return;
@@ -348,7 +457,7 @@ export function StudioPage(): ReactElement {
       }
       drawingRef.current = false;
       // Persist speedline drawing
-      const speedlineDataUrl = canvas.toDataURL('image/png');
+      const speedlineDataUrl = serializeDrawing();
       // Save drawing
       void saveDrawing(token, speedlineDataUrl);
       // Record evolution
@@ -365,7 +474,7 @@ export function StudioPage(): ReactElement {
       context.fillText(dialogue || 'BOOM!', point.x, point.y);
       drawingRef.current = false;
       // Persist SFX drawing
-      const sfxDataUrl = canvas.toDataURL('image/png');
+      const sfxDataUrl = serializeDrawing();
       // Save drawing
       void saveDrawing(token, sfxDataUrl);
       // Record evolution
@@ -573,14 +682,14 @@ export function StudioPage(): ReactElement {
    * Renders current page as PNG.
    */
   const handleRenderPng = (): void => {
-    const canvas = canvasRef.current;
-    if (!canvas || !activeProject) {
+    const inkCanvas = canvasRef.current;
+    if (!inkCanvas || !activeProject) {
       return;
     }
     // Create export canvas
     const exportCanvas = document.createElement('canvas');
-    exportCanvas.width = canvas.width;
-    exportCanvas.height = canvas.height;
+    exportCanvas.width = inkCanvas.width;
+    exportCanvas.height = inkCanvas.height;
     // Get render context
     const context = exportCanvas.getContext('2d');
     if (!context) {
@@ -590,8 +699,18 @@ export function StudioPage(): ReactElement {
     context.fillStyle = '#ffffff';
     // Fill background
     context.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-    // Draw page artwork
-    context.drawImage(canvas, 0, 0);
+    // Draw visible layers in order
+    const orderedLayers = [
+      { name: 'sketch' as const, canvas: sketchCanvasRef.current },
+      { name: 'tones' as const, canvas: tonesCanvasRef.current },
+      { name: 'ink' as const, canvas: inkCanvas },
+    ];
+    for (const layer of orderedLayers) {
+      if (visibleLayers[layer.name] && layer.canvas) {
+        // Draw layer
+        context.drawImage(layer.canvas, 0, 0);
+      }
+    }
     // Draw panels
     for (const panel of panels) {
       const panelX = (panel.x / 100) * exportCanvas.width;
@@ -1060,6 +1179,36 @@ export function StudioPage(): ReactElement {
             </span>
           </div>
 
+          <div className="flex gap-2 flex-wrap items-center">
+            <span className="text-xs text-gray-500">Layers:</span>
+            {(['sketch', 'tones', 'ink'] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => {
+                  // Select layer
+                  setActiveLayer(name);
+                }}
+                className={`px-2 py-1 rounded border text-xs ${activeLayer === name ? 'border-primary text-primary bg-primary/10' : 'border-white/10 text-gray-400'}`}
+              >
+                {name}
+              </button>
+            ))}
+            {(['sketch', 'tones', 'ink'] as const).map((name) => (
+              <label key={`vis-${name}`} className="text-xs text-gray-400 flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={visibleLayers[name]}
+                  onChange={(event) => {
+                    // Toggle layer visibility
+                    setVisibleLayers((prev) => ({ ...prev, [name]: event.target.checked }));
+                  }}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+
           <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
             <div
               ref={pageRef}
@@ -1075,20 +1224,68 @@ export function StudioPage(): ReactElement {
               }}
             >
               <canvas
-                ref={canvasRef}
+                ref={sketchCanvasRef}
                 width={720}
                 height={1020}
                 className="absolute inset-0 w-full h-full touch-none"
-                style={{ pointerEvents: activeTool === 'select' ? 'none' : 'auto' }}
+                style={{
+                  pointerEvents:
+                    activeTool !== 'select' && activeLayer === 'sketch' ? 'auto' : 'none',
+                  opacity: visibleLayers.sketch ? 1 : 0,
+                  zIndex: activeLayer === 'sketch' ? 10 : 1,
+                }}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={() => {
                   // Finish drawing
-                  void handlePointerUp();
+                  handlePointerUp();
                 }}
                 onPointerLeave={() => {
                   // Finish drawing
-                  void handlePointerUp();
+                  handlePointerUp();
+                }}
+              />
+              <canvas
+                ref={tonesCanvasRef}
+                width={720}
+                height={1020}
+                className="absolute inset-0 w-full h-full touch-none"
+                style={{
+                  pointerEvents:
+                    activeTool !== 'select' && activeLayer === 'tones' ? 'auto' : 'none',
+                  opacity: visibleLayers.tones ? 1 : 0,
+                  zIndex: activeLayer === 'tones' ? 10 : 2,
+                }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={() => {
+                  // Finish drawing
+                  handlePointerUp();
+                }}
+                onPointerLeave={() => {
+                  // Finish drawing
+                  handlePointerUp();
+                }}
+              />
+              <canvas
+                ref={canvasRef}
+                width={720}
+                height={1020}
+                className="absolute inset-0 w-full h-full touch-none"
+                style={{
+                  pointerEvents: activeTool !== 'select' && activeLayer === 'ink' ? 'auto' : 'none',
+                  opacity: visibleLayers.ink ? 1 : 0,
+                  zIndex: activeLayer === 'ink' ? 10 : 3,
+                }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={() => {
+                  // Finish drawing
+                  handlePointerUp();
+                }}
+                onPointerLeave={() => {
+                  // Finish drawing
+                  handlePointerUp();
                 }}
               />
               {panels.map((panel) => (
@@ -1125,6 +1322,7 @@ export function StudioPage(): ReactElement {
                     width: `${panel.width}%`,
                     height: `${panel.height}%`,
                     pointerEvents: activeTool === 'select' ? 'auto' : 'none',
+                    zIndex: 20,
                   }}
                 >
                   <p className="text-[10px] font-bold uppercase tracking-wide text-gray-700 bg-white/70 inline-block px-1">
