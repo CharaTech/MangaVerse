@@ -8,7 +8,9 @@ import { errorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
 import type { HealthDependencies } from './routes/health.js';
+import { createMangaRouter } from './routes/manga.js';
 import { createProjectsRouter } from './routes/projects.js';
+import type { SqliteMangaStore } from './services/manga-store-sqlite.js';
 import {
   InMemoryProjectStore,
   type EvolutionSignalRecord,
@@ -224,6 +226,8 @@ export interface AppDependencies {
   users?: UserStore;
   /** Project store implementation. */
   projects?: ProjectStore;
+  /** Manga store implementation. */
+  mangas?: SqliteMangaStore;
   /** Health/readiness dependency checks. */
   health?: HealthDependencies;
 }
@@ -257,6 +261,11 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use('/api/v1.0/auth', createAuthRouter(config, users));
   // Mount versioned project endpoints (authenticated)
   app.use('/api/v1.0/projects', createProjectsRouter(config, projects));
+  // Mount versioned manga endpoints (authenticated)
+  if (dependencies.mangas) {
+    // Mount manga router
+    app.use('/api/v1.0/manga', createMangaRouter(config, dependencies.mangas));
+  }
 
   // Central error handler (must be registered last)
   app.use(errorHandler);

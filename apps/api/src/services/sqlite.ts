@@ -86,5 +86,26 @@ export function openDatabase(filename: string): DatabaseSync {
   } catch {
     // Column already exists
   }
+  // Create manga/character tables
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS mangas (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      synopsis TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'draft',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id)
+    );
+    CREATE TABLE IF NOT EXISTS characters (
+      id TEXT PRIMARY KEY,
+      manga_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (manga_id) REFERENCES mangas(id)
+    );
+  `);
   return database;
 }

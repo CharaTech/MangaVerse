@@ -48,6 +48,7 @@ const TOOLS: Array<{ id: StudioTool; label: string }> = [
   { id: 'bubble', label: 'Bubble' },
   { id: 'tone', label: 'Tone' },
   { id: 'speedline', label: 'Speed' },
+  { id: 'sfx', label: 'SFX' },
 ];
 
 /**
@@ -354,6 +355,23 @@ export function StudioPage(): ReactElement {
       recordEvolution();
       // Persist signal
       void recordSignal(token, { kind: 'draw', note: 'Added speedlines' });
+    }
+    if (activeTool === 'sfx') {
+      // Draw SFX text stamp
+      context.globalCompositeOperation = 'source-over';
+      context.fillStyle = strokeColor;
+      context.font = `bold ${Math.max(24, strokeSize * 6)}px sans-serif`;
+      // Draw SFX text
+      context.fillText(dialogue || 'BOOM!', point.x, point.y);
+      drawingRef.current = false;
+      // Persist SFX drawing
+      const sfxDataUrl = canvas.toDataURL('image/png');
+      // Save drawing
+      void saveDrawing(token, sfxDataUrl);
+      // Record evolution
+      recordEvolution();
+      // Persist signal
+      void recordSignal(token, { kind: 'draw', note: 'Added SFX stamp' });
     }
   };
 

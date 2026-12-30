@@ -14,6 +14,7 @@ export type StudioTool =
   | 'bubble'
   | 'tone'
   | 'speedline'
+  | 'sfx'
   | 'panels';
 
 /**
