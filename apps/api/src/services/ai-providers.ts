@@ -203,13 +203,24 @@ async function runComfyGeneration(
     };
   }
   // Call managed ComfyUI/LTX endpoint
+  let requestPayload: unknown = { prompt: request.prompt, kind: request.kind };
+  try {
+    // Parse structured motion payload
+    requestPayload = {
+      ...(JSON.parse(request.prompt) as Record<string, unknown>),
+      kind: request.kind,
+    };
+  } catch {
+    // Keep plain prompt payload
+  }
+  // Send ComfyUI request
   const response = await fetch(config.comfyUiUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(config.comfyUiToken ? { Authorization: `Bearer ${config.comfyUiToken}` } : {}),
     },
-    body: JSON.stringify({ prompt: request.prompt, kind: request.kind }),
+    body: JSON.stringify(requestPayload),
     signal: AbortSignal.timeout(120000),
   });
   if (!response.ok) {

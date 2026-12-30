@@ -1572,7 +1572,22 @@ export function StudioPage(): ReactElement {
                   type="button"
                   onClick={() => {
                     // Create motion video job
-                    const prompt = `Animate manga sequence: project ${activeProject?.title ?? ''}; pages ${pages.map((page) => page.title).join(', ')}; fps ${motionFps}; duration ${motionDuration}s per frame.`;
+                    const manifest = {
+                      format: 'mangaverse.motion',
+                      version: 1,
+                      projectId: activeProject?.id ?? null,
+                      title: activeProject?.title ?? '',
+                      fps: motionFps,
+                      frameDurationSeconds: motionDuration,
+                      pages: pages.map((page) => ({
+                        id: page.id,
+                        title: page.title,
+                        pageIndex: page.pageIndex,
+                        drawingData: page.drawingData,
+                      })),
+                    };
+                    // Build structured prompt
+                    const prompt = JSON.stringify({ workflow: 'ltx-motion-sequence', manifest });
                     setAiProvider('comfyui');
                     setAiKind('video');
                     setAiPrompt(prompt);
