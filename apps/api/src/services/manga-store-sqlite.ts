@@ -223,4 +223,29 @@ export class SqliteMangaStore {
       createdAt: row.created_at,
     }));
   }
+
+  /**
+   * Deletes a manga.
+   *
+   * @param mangaId - Manga id.
+   */
+  deleteManga(mangaId: string): void {
+    // Delete characters
+    this.database.prepare('DELETE FROM characters WHERE manga_id = ?').run(mangaId);
+    // Delete manga
+    this.database.prepare('DELETE FROM mangas WHERE id = ?').run(mangaId);
+  }
+
+  /**
+   * Deletes a character.
+   *
+   * @param mangaId - Manga id.
+   * @param characterId - Character id.
+   */
+  deleteCharacter(mangaId: string, characterId: string): void {
+    // Delete character
+    this.database
+      .prepare('DELETE FROM characters WHERE id = ? AND manga_id = ?')
+      .run(characterId, mangaId);
+  }
 }

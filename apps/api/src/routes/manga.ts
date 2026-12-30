@@ -124,5 +124,48 @@ export function createMangaRouter(config: ApiConfig, mangas: SqliteMangaStore): 
     response.json({ characters });
   });
 
+  // Delete manga
+  router.delete('/:mangaId', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Find manga
+    const mangaId = String(request.params['mangaId'] ?? '');
+    // Perform action
+    const manga = mangas.findById(mangaId);
+    if (!manga || manga.ownerId !== ownerId) {
+      throw badRequest('Manga not found.');
+    }
+    // Delete manga
+    mangas.deleteManga(manga.id);
+    // Send no content
+    response.status(204).send();
+  });
+
+  // Delete character
+  router.delete(
+    '/:mangaId/characters/:characterId',
+    (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Find manga
+      const mangaId = String(request.params['mangaId'] ?? '');
+      // Perform action
+      const manga = mangas.findById(mangaId);
+      if (!manga || manga.ownerId !== ownerId) {
+        throw badRequest('Manga not found.');
+      }
+      // Delete character
+      const characterId = String(request.params['characterId'] ?? '');
+      // Perform action
+      mangas.deleteCharacter(manga.id, characterId);
+      // Send no content
+      response.status(204).send();
+    }
+  );
+
   return router;
 }
