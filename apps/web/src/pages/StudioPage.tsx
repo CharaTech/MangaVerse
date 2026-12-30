@@ -240,6 +240,29 @@ export function StudioPage(): ReactElement {
   }, [motionFrame, motionPlaying, pages, selectPage, token]);
 
   useEffect(() => {
+    if (!token) {
+      return;
+    }
+    const hasActive = aiJobs.some((job) => job.status === 'queued' || job.status === 'running');
+    if (!hasActive) {
+      return;
+    }
+    // Poll active AI jobs
+    const timer = window.setInterval(() => {
+      for (const job of aiJobs) {
+        if (job.status === 'queued' || job.status === 'running') {
+          // Refresh running job
+          void refreshAiJob(token, job.id);
+        }
+      }
+    }, 4000);
+    return () => {
+      // Stop polling
+      window.clearInterval(timer);
+    };
+  }, [aiJobs, refreshAiJob, token]);
+
+  useEffect(() => {
     // Sync editor fields when selected panel changes
     setPrompt(selectedPanel?.prompt ?? '');
     // Sync dialogue field
@@ -489,6 +512,38 @@ export function StudioPage(): ReactElement {
       URL.revokeObjectURL(objectUrl);
     };
     image.src = objectUrl;
+  };
+
+  /**
+   * Exports a motion manifest.
+   */
+  const handleExportMotionManifest = (): void => {
+    if (!activeProject) {
+      return;
+    }
+    // Build motion manifest
+    const manifest = {
+      format: 'mangaverse.motion',
+      version: 1,
+      projectId: activeProject.id,
+      title: activeProject.title,
+      fps: motionFps,
+      frameDurationSeconds: motionDuration,
+      pages: pages.map((page) => ({ id: page.id, title: page.title, pageIndex: page.pageIndex })),
+    };
+    // Download manifest
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+    // Create download URL
+    const url = URL.createObjectURL(blob);
+    // Create link element
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${activeProject.title.replace(/[^a-z0-9-_]+/gi, '_')}.motion.json`;
+    // Trigger download
+    // Click download link
+    link.click();
+    // Release object URL
+    URL.revokeObjectURL(url);
   };
 
   /**
@@ -1125,6 +1180,7 @@ export function StudioPage(): ReactElement {
     link.href = exportCanvas.toDataURL('image/png');
     link.download = `${activeProject.title.replace(/[^a-z0-9-_]+/gi, '_')}-page.png`;
     // Trigger download
+    // Click download link
     link.click();
   };
 
@@ -1170,6 +1226,7 @@ export function StudioPage(): ReactElement {
     link.href = url;
     link.download = `${activeProject.title.replace(/[^a-z0-9-_]+/gi, '_')}.mvx`;
     // Trigger download
+    // Click download link
     link.click();
     // Release object URL
     URL.revokeObjectURL(url);
@@ -1523,6 +1580,17 @@ export function StudioPage(): ReactElement {
                   className="w-full px-3 py-2 rounded-lg bg-secondary/20 text-secondary text-xs"
                 >
                   Prepare video job
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Export motion manifest
+                    handleExportMotionManifest();
+                  }}
+                  disabled={!activeProjectId}
+                  className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
+                >
+                  Export motion manifest
                 </button>
                 <p className="text-[10px] text-gray-500">
                   Preview cycles pages locally. Video render uses ComfyUI/LTX adapter (config-gated,
