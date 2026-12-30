@@ -47,6 +47,7 @@ const TOOLS: Array<{ id: StudioTool; label: string }> = [
   { id: 'ellipse', label: 'Ellipse' },
   { id: 'bubble', label: 'Bubble' },
   { id: 'tone', label: 'Tone' },
+  { id: 'speedline', label: 'Speed' },
 ];
 
 /**
@@ -326,6 +327,33 @@ export function StudioPage(): ReactElement {
       recordEvolution();
       // Persist signal
       void recordSignal(token, { kind: 'draw', note: 'Added speech bubble' });
+    }
+    if (activeTool === 'speedline') {
+      // Draw manga speed lines
+      context.globalCompositeOperation = 'source-over';
+      context.strokeStyle = strokeColor;
+      context.lineWidth = 1.5;
+      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 24) {
+        const inner = 30;
+        const outer = 140;
+        // Draw/update canvas
+        context.beginPath();
+        // Draw/update canvas
+        context.moveTo(point.x + Math.cos(angle) * inner, point.y + Math.sin(angle) * inner);
+        // Draw/update canvas
+        context.lineTo(point.x + Math.cos(angle) * outer, point.y + Math.sin(angle) * outer);
+        // Draw/update canvas
+        context.stroke();
+      }
+      drawingRef.current = false;
+      // Persist speedline drawing
+      const speedlineDataUrl = canvas.toDataURL('image/png');
+      // Save drawing
+      void saveDrawing(token, speedlineDataUrl);
+      // Record evolution
+      recordEvolution();
+      // Persist signal
+      void recordSignal(token, { kind: 'draw', note: 'Added speedlines' });
     }
   };
 

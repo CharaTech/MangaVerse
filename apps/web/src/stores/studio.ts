@@ -13,6 +13,7 @@ export type StudioTool =
   | 'ellipse'
   | 'bubble'
   | 'tone'
+  | 'speedline'
   | 'panels';
 
 /**
