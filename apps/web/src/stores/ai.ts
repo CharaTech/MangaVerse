@@ -18,6 +18,12 @@ export interface AiJob {
   resultUrl: string | null;
   /** Error. */
   error: string | null;
+  /** Project id. */
+  projectId: string | null;
+  /** Page id. */
+  pageId: string | null;
+  /** Panel id. */
+  panelId: string | null;
   /** Created at. */
   createdAt: string;
 }
@@ -30,6 +36,12 @@ export interface CreateAiJobInput {
   kind: AiJob['kind'];
   /** Prompt. */
   prompt: string;
+  /** Project id. */
+  projectId?: string;
+  /** Page id. */
+  pageId?: string;
+  /** Panel id. */
+  panelId?: string;
 }
 
 /** AI store state. */

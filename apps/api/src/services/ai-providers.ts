@@ -79,16 +79,41 @@ async function runFalGeneration(
   const falPayload = (await response.json()) as {
     images?: Array<{ url?: string }>;
     response_url?: string;
+    status_url?: string;
   };
   const url = falPayload.images?.[0]?.url;
   if (url) {
     return { status: 'completed', resultUrl: url };
   }
-  if (falPayload.response_url) {
-    return {
-      status: 'failed',
-      error: 'Fal queued the request; queue polling is not implemented yet.',
-    };
+  const pollUrl = falPayload.response_url ?? falPayload.status_url;
+  if (pollUrl) {
+    // Poll Fal queue result
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      // Wait before polling
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1500);
+      });
+      // Fetch queued result
+      const pollResponse = await fetch(pollUrl, {
+        headers: { Authorization: `Key ${config.falKey}` },
+      });
+      if (!pollResponse.ok) {
+        continue;
+      }
+      // Parse poll payload
+      const pollPayload = (await pollResponse.json()) as {
+        images?: Array<{ url?: string }>;
+        status?: string;
+      };
+      const polledUrl = pollPayload.images?.[0]?.url;
+      if (polledUrl) {
+        return { status: 'completed', resultUrl: polledUrl };
+      }
+      if (pollPayload.status === 'FAILED') {
+        return { status: 'failed', error: 'Fal generation failed.' };
+      }
+    }
+    return { status: 'failed', error: 'Fal generation timed out while polling.' };
   }
   return { status: 'failed', error: 'Fal returned no image URL.' };
 }

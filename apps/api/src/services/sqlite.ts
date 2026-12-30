@@ -118,10 +118,32 @@ export function openDatabase(filename: string): DatabaseSync {
       status TEXT NOT NULL,
       result_url TEXT,
       error TEXT,
+      project_id TEXT,
+      page_id TEXT,
+      panel_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (owner_id) REFERENCES users(id)
     );
   `);
+  // Add AI job linkage columns for existing databases
+  try {
+    // Migrate existing AI jobs table
+    database.exec('ALTER TABLE ai_jobs ADD COLUMN project_id TEXT');
+  } catch {
+    // Column already exists
+  }
+  try {
+    // Migrate existing AI jobs table
+    database.exec('ALTER TABLE ai_jobs ADD COLUMN page_id TEXT');
+  } catch {
+    // Column already exists
+  }
+  try {
+    // Migrate existing AI jobs table
+    database.exec('ALTER TABLE ai_jobs ADD COLUMN panel_id TEXT');
+  } catch {
+    // Column already exists
+  }
   return database;
 }

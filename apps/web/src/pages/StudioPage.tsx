@@ -445,6 +445,10 @@ export function StudioPage(): ReactElement {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       // Persist drawing
       void saveDrawing(token, serializeDrawing());
+      // Record evolution
+      recordEvolution();
+      // Persist signal
+      void recordSignal(token, { kind: 'generate', note: 'Applied AI image result to canvas' });
       // Release object URL
       URL.revokeObjectURL(objectUrl);
     };
@@ -459,7 +463,14 @@ export function StudioPage(): ReactElement {
       return;
     }
     // Create AI job
-    await createAiJob(token, { provider: aiProvider, kind: aiKind, prompt: aiPrompt.trim() });
+    await createAiJob(token, {
+      provider: aiProvider,
+      kind: aiKind,
+      prompt: aiPrompt.trim(),
+      ...(activeProjectId ? { projectId: activeProjectId } : {}),
+      ...(activePageId ? { pageId: activePageId } : {}),
+      ...(selectedPanelId ? { panelId: selectedPanelId } : {}),
+    });
   };
 
   /**

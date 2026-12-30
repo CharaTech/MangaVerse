@@ -67,10 +67,30 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
         provider: z.enum(['fal', 'replicate', 'elevenlabs']),
         kind: z.enum(['image', 'tts', 'sfx']),
         prompt: z.string().min(1).max(2000),
+        projectId: z.string().optional(),
+        pageId: z.string().optional(),
+        panelId: z.string().optional(),
       })
       .safeParse(request.body);
     if (!parsed.success) {
       throw badRequest('Invalid AI job payload.');
+    }
+    // Apply basic guardrail
+    const recentJobs = jobs
+      .listByOwner(ownerId)
+      .filter((jobItem) => Date.now() - Date.parse(jobItem.createdAt) < 5 * 60 * 1000);
+    if (recentJobs.length >= 10) {
+      throw badRequest('AI rate limit exceeded. Please wait before creating more jobs.');
+    }
+    // Validate provider/kind compatibility
+    if (parsed.data.provider === 'elevenlabs' && parsed.data.kind === 'image') {
+      throw badRequest('ElevenLabs supports tts/sfx only.');
+    }
+    if (
+      (parsed.data.provider === 'fal' || parsed.data.provider === 'replicate') &&
+      parsed.data.kind !== 'image'
+    ) {
+      throw badRequest('Fal/Replicate currently support image generation only.');
     }
     // Create queued job
     const job = jobs.create({
@@ -79,6 +99,9 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
       kind: parsed.data.kind,
       prompt: parsed.data.prompt,
       status: 'queued',
+      projectId: parsed.data.projectId ?? null,
+      pageId: parsed.data.pageId ?? null,
+      panelId: parsed.data.panelId ?? null,
     });
     // Mark running
     jobs.update(job.id, { status: 'running' });
