@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useProjectsStore } from '../stores/projects';
 import { useSessionStore } from '../stores/session';
@@ -119,6 +120,17 @@ export function StudioPage(): ReactElement {
   const drawingRef = useRef(false);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const snapshotRef = useRef<ImageData | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    panelId: string;
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    originW: number;
+    originH: number;
+  } | null>(null);
 
   useEffect(() => {
     if (token) {
@@ -615,6 +627,104 @@ export function StudioPage(): ReactElement {
   };
 
   /**
+   * Starts dragging a panel.
+   *
+   * @param event - Pointer event.
+   * @param panelId - Panel id.
+   * @param mode - Drag mode.
+   */
+  const handlePanelPointerDown = (
+    event: ReactPointerEvent<HTMLDivElement>,
+    panelId: string,
+    mode: 'move' | 'resize'
+  ): void => {
+    if (activeTool !== 'select') {
+      return;
+    }
+    event.stopPropagation();
+    const panel = panels.find((item) => item.id === panelId);
+    if (!panel) {
+      return;
+    }
+    // Select panel
+    setSelectedPanelId(panelId);
+    // Capture pointer
+    event.currentTarget.setPointerCapture(event.pointerId);
+    // Store drag origin
+    dragRef.current = {
+      panelId,
+      mode,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: panel.x,
+      originY: panel.y,
+      originW: panel.width,
+      originH: panel.height,
+    };
+  };
+
+  /**
+   * Handles panel drag move.
+   *
+   * @param event - Pointer event.
+   */
+  const handlePanelPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const drag = dragRef.current;
+    const box = pageRef.current?.getBoundingClientRect();
+    if (!drag || !box) {
+      return;
+    }
+    const deltaX = ((event.clientX - drag.startX) / box.width) * 100;
+    const deltaY = ((event.clientY - drag.startY) / box.height) * 100;
+    const panel = panels.find((item) => item.id === drag.panelId);
+    if (!panel) {
+      return;
+    }
+    let next = { x: panel.x, y: panel.y, width: panel.width, height: panel.height };
+    if (drag.mode === 'move') {
+      // Move panel
+      next = {
+        ...next,
+        x: Math.min(95, Math.max(0, drag.originX + deltaX)),
+        y: Math.min(95, Math.max(0, drag.originY + deltaY)),
+      };
+    } else {
+      // Resize panel
+      next = {
+        ...next,
+        width: Math.min(100, Math.max(10, drag.originW + deltaX)),
+        height: Math.min(100, Math.max(10, drag.originH + deltaY)),
+      };
+    }
+    // Update local panel position
+    useProjectsStore.setState((state) => ({
+      panels: state.panels.map((item) => (item.id === drag.panelId ? { ...item, ...next } : item)),
+    }));
+  };
+
+  /**
+   * Ends panel drag.
+   */
+  const handlePanelPointerUp = async (): Promise<void> => {
+    const drag = dragRef.current;
+    if (!drag) {
+      return;
+    }
+    const panel = useProjectsStore.getState().panels.find((item) => item.id === drag.panelId);
+    dragRef.current = null;
+    if (!panel) {
+      return;
+    }
+    // Persist layout
+    await updatePanel(token, panel.id, {
+      x: panel.x,
+      y: panel.y,
+      width: panel.width,
+      height: panel.height,
+    });
+  };
+
+  /**
    * Deletes selected panel.
    *
    * @returns Promise resolved when complete.
@@ -855,8 +965,17 @@ export function StudioPage(): ReactElement {
 
           <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
             <div
+              ref={pageRef}
               className="relative bg-white rounded-sm shadow-2xl"
               style={{ width: `${(720 * zoom) / 100}px`, height: `${(1020 * zoom) / 100}px` }}
+              onPointerMove={(event) => {
+                // Drag panel
+                handlePanelPointerMove(event);
+              }}
+              onPointerUp={() => {
+                // End panel drag
+                void handlePanelPointerUp();
+              }}
             >
               <canvas
                 ref={canvasRef}
@@ -876,12 +995,31 @@ export function StudioPage(): ReactElement {
                 }}
               />
               {panels.map((panel) => (
-                <button
+                <div
                   key={panel.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     // Select panel
                     setSelectedPanelId(panel.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      // Select panel
+                      setSelectedPanelId(panel.id);
+                    }
+                  }}
+                  onPointerDown={(event) => {
+                    // Start panel move
+                    handlePanelPointerDown(event, panel.id, 'move');
+                  }}
+                  onPointerMove={(event) => {
+                    // Drag panel
+                    handlePanelPointerMove(event);
+                  }}
+                  onPointerUp={() => {
+                    // End panel drag
+                    void handlePanelPointerUp();
                   }}
                   className={`absolute border-2 ${selectedPanelId === panel.id ? 'border-primary bg-primary/5' : 'border-black/80 bg-transparent'} rounded-sm p-2 text-left overflow-hidden`}
                   style={{
@@ -905,7 +1043,17 @@ export function StudioPage(): ReactElement {
                       “{panel.dialogue}”
                     </p>
                   )}
-                </button>
+                  {selectedPanelId === panel.id && activeTool === 'select' && (
+                    <div
+                      role="presentation"
+                      onPointerDown={(event) => {
+                        // Start panel resize
+                        handlePanelPointerDown(event, panel.id, 'resize');
+                      }}
+                      className="absolute right-1 bottom-1 w-4 h-4 bg-primary/80 rounded-sm cursor-se-resize"
+                    />
+                  )}
+                </div>
               ))}
               {!activePageId && (
                 <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm pointer-events-none">
@@ -1085,6 +1233,14 @@ export function StudioPage(): ReactElement {
                 }}
               />
             </label>
+            {activeProjectId && (
+              <Link
+                to={`/reader/${activeProjectId}`}
+                className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center"
+              >
+                Open Reader / Preview
+              </Link>
+            )}
           </div>
 
           <div className="border-t border-white/10 pt-4">
