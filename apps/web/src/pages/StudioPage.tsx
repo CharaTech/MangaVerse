@@ -221,13 +221,13 @@ export function StudioPage(): ReactElement {
       () => {
         setMotionFrame((prev) => (prev + 1) % pages.length);
       },
-      Math.max(100, 1000 / motionFps)
+      Math.max(100, motionDuration * 1000)
     );
     return () => {
       // Stop timer
       window.clearInterval(timer);
     };
-  }, [motionPlaying, pages.length, motionFps]);
+  }, [motionPlaying, pages.length, motionDuration]);
 
   useEffect(() => {
     if (!motionPlaying) {
@@ -1572,6 +1572,10 @@ export function StudioPage(): ReactElement {
                     Reset
                   </button>
                 </div>
+                <p className="text-[10px] text-gray-500">
+                  Frame {pages.length === 0 ? 0 : motionFrame + 1}/{pages.length} · {motionDuration}
+                  s per frame
+                </p>
                 <SelectField
                   label="Transition"
                   value={motionTransition}
