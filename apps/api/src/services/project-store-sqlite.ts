@@ -332,6 +332,50 @@ export class SqliteProjectStore {
   }
 
   /**
+   * Updates a project.
+   *
+   * @param projectId - Project id.
+   * @param input - Fields to update.
+   * @returns Updated project or null.
+   */
+  update(
+    projectId: string,
+    input: Partial<
+      Pick<
+        ProjectRecord,
+        'contentHash' | 'provenanceStatus' | 'chainId' | 'tokenId' | 'title' | 'premise' | 'style'
+      >
+    >
+  ): ProjectRecord | null {
+    // Find existing project
+    const existing = this.findById(projectId);
+    if (!existing) {
+      return null;
+    }
+    // Merge patch
+    const next: ProjectRecord = { ...existing, ...input, updatedAt: new Date().toISOString() };
+    // Persist update
+    this.database
+      .prepare(
+        `UPDATE projects
+         SET title = ?, premise = ?, style = ?, content_hash = ?, provenance_status = ?, chain_id = ?, token_id = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        next.title,
+        next.premise,
+        next.style,
+        next.contentHash,
+        next.provenanceStatus,
+        next.chainId,
+        next.tokenId,
+        next.updatedAt,
+        next.id
+      );
+    return next;
+  }
+
+  /**
    * Creates a page in a project.
    *
    * @param input - Page fields.

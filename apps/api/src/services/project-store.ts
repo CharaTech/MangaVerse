@@ -209,6 +209,34 @@ export class InMemoryProjectStore {
   }
 
   /**
+   * Updates a project.
+   *
+   * @param projectId - Project id.
+   * @param input - Fields to update.
+   * @returns Updated project or null.
+   */
+  update(
+    projectId: string,
+    input: Partial<
+      Pick<
+        ProjectRecord,
+        'contentHash' | 'provenanceStatus' | 'chainId' | 'tokenId' | 'title' | 'premise' | 'style'
+      >
+    >
+  ): ProjectRecord | null {
+    // Resolve project
+    const project = this.projectsById.get(projectId);
+    if (!project) {
+      return null;
+    }
+    // Merge patch
+    const next: ProjectRecord = { ...project, ...input, updatedAt: new Date().toISOString() };
+    // Store updated project
+    this.projectsById.set(projectId, next);
+    return next;
+  }
+
+  /**
    * Updates a project's provenance metadata.
    *
    * @param projectId - Project id.

@@ -29,6 +29,15 @@ export function createBlockchainRouter(
   // Require auth
   router.use(requireAuth(config));
 
+  // Get blockchain config status
+  router.get('/config', (_request: AuthenticatedRequest, response: Response) => {
+    // Return public config status
+    response.json({
+      algorand: { configured: Boolean(config.algorandAlgodUrl) },
+      hedera: { configured: Boolean(config.hederaNetwork) },
+    });
+  });
+
   // List anchors
   router.get('/anchors', (request: AuthenticatedRequest, response: Response) => {
     const ownerId = request.auth?.sub;
@@ -90,8 +99,53 @@ export function createBlockchainRouter(
       txId: null,
       error,
     });
-    // Return anchor
-    response.status(201).json({ anchor });
+    // Return anchor with unsigned payload
+    response.status(201).json({
+      anchor,
+      payload: {
+        chain: parsed.data.chain,
+        projectId: project.id,
+        hash,
+        note: `mangaverse:provenance:${project.id}:${hash}`,
+        mode: configured ? 'ready_for_wallet_signing' : 'not_configured',
+      },
+    });
+  });
+
+  // Confirm anchor (wallet-submitted tx id)
+  router.post('/anchors/:anchorId/confirm', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Validate payload
+    // Parse confirmation payload
+    const parsed = z.object({ txId: z.string().min(1).max(200) }).safeParse(request.body);
+    if (!parsed.success) {
+      throw badRequest('Invalid anchor confirmation payload.');
+    }
+    // Resolve anchor id
+    const anchorId = String(request.params['anchorId'] ?? '');
+    // Find anchor
+    // Load anchor record
+    const anchor = anchors.findById(anchorId);
+    if (!anchor || anchor.ownerId !== ownerId) {
+      throw badRequest('Anchor not found.');
+    }
+    // Update anchor as anchored
+    const updated = anchors.update(anchor.id, {
+      status: 'anchored',
+      txId: parsed.data.txId,
+      error: null,
+    });
+    // Update project provenance status
+    const project = projects.findById(anchor.projectId);
+    if (project && project.ownerId === ownerId) {
+      // Persist anchored status
+      projects.update(project.id, { provenanceStatus: 'anchored', contentHash: anchor.hash });
+    }
+    // Return updated anchor
+    response.json({ anchor: updated });
   });
 
   return router;

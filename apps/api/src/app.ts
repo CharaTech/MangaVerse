@@ -103,6 +103,22 @@ export interface ProjectStore {
    */
   listSignals: (projectId: string) => EvolutionSignalRecord[];
   /**
+   * Updates a project.
+   *
+   * @param projectId - Project id.
+   * @param input - Fields to update.
+   * @returns Updated project or null.
+   */
+  update: (
+    projectId: string,
+    input: Partial<
+      Pick<
+        ProjectRecord,
+        'contentHash' | 'provenanceStatus' | 'chainId' | 'tokenId' | 'title' | 'premise' | 'style'
+      >
+    >
+  ) => ProjectRecord | null;
+  /**
    * Creates a page.
    *
    * @param input - Page fields.

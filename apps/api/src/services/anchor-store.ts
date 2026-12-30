@@ -94,4 +94,58 @@ export class SqliteAnchorStore {
       );
     return record;
   }
+
+  /**
+   * Finds anchor by id.
+   *
+   * @param id - Anchor id.
+   * @returns Anchor or null.
+   */
+  findById(id: string): AnchorRecord | null {
+    // Query anchor
+    const row = this.db
+      .prepare(
+        'SELECT id, owner_id, project_id, chain, hash, status, tx_id, error, created_at FROM provenance_anchors WHERE id = ?'
+      )
+      .get(id) as Record<string, unknown> | undefined;
+    if (!row) {
+      return null;
+    }
+    return {
+      id: String(row['id']),
+      ownerId: String(row['owner_id']),
+      projectId: String(row['project_id']),
+      chain: row['chain'] as AnchorRecord['chain'],
+      hash: String(row['hash']),
+      status: row['status'] as AnchorRecord['status'],
+      txId: row['tx_id'] ? String(row['tx_id']) : null,
+      error: row['error'] ? String(row['error']) : null,
+      createdAt: String(row['created_at']),
+    };
+  }
+
+  /**
+   * Updates anchor.
+   *
+   * @param id - Anchor id.
+   * @param patch - Patch.
+   * @returns Updated anchor or null.
+   */
+  update(
+    id: string,
+    patch: Partial<Pick<AnchorRecord, 'status' | 'txId' | 'error'>>
+  ): AnchorRecord | null {
+    // Find existing anchor
+    const existing = this.findById(id);
+    if (!existing) {
+      return null;
+    }
+    // Merge patch
+    const next: AnchorRecord = { ...existing, ...patch };
+    // Persist update
+    this.db
+      .prepare('UPDATE provenance_anchors SET status = ?, tx_id = ?, error = ? WHERE id = ?')
+      .run(next.status, next.txId, next.error, next.id);
+    return next;
+  }
 }

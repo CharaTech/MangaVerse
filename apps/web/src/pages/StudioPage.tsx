@@ -190,8 +190,16 @@ export function StudioPage(): ReactElement {
   const [aiAssetUrls, setAiAssetUrls] = useState<Record<string, string>>({});
   const [mobilePanel, setMobilePanel] = useState<'tools' | 'canvas' | 'inspector'>('canvas');
   const [anchors, setAnchors] = useState<
-    Array<{ id: string; chain: string; status: string; hash: string; error: string | null }>
+    Array<{
+      id: string;
+      chain: string;
+      status: string;
+      hash: string;
+      txId: string | null;
+      error: string | null;
+    }>
   >([]);
+  const [anchorTxInputs, setAnchorTxInputs] = useState<Record<string, string>>({});
   const [motionFps, setMotionFps] = useState(8);
   const [motionDuration, setMotionDuration] = useState(2);
   const [motionPlaying, setMotionPlaying] = useState(false);
@@ -574,6 +582,7 @@ export function StudioPage(): ReactElement {
         chain: string;
         status: string;
         hash: string;
+        txId: string | null;
         error: string | null;
       }>;
     };
@@ -595,6 +604,31 @@ export function StudioPage(): ReactElement {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({ projectId: activeProjectId, chain }),
+    });
+    // Reload anchors
+    await handleLoadAnchors();
+  };
+
+  /**
+   * Confirms an anchor with a wallet-submitted tx id.
+   *
+   * @param anchorId - Anchor id.
+   */
+  const handleConfirmAnchor = async (anchorId: string): Promise<void> => {
+    if (!token) {
+      return;
+    }
+    // Read tx id
+    const txId = (anchorTxInputs[anchorId] ?? '').trim();
+    if (!txId) {
+      return;
+    }
+    // Confirm anchor
+    // Submit confirmation
+    await fetch(`/api/v1.0/blockchain/anchors/${anchorId}/confirm`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ txId }),
     });
     // Reload anchors
     await handleLoadAnchors();
@@ -2633,12 +2667,39 @@ export function StudioPage(): ReactElement {
               {anchors.slice(0, 3).map((anchor) => (
                 <div
                   key={anchor.id}
-                  className="text-[10px] text-gray-500 border border-white/10 rounded p-2"
+                  className="text-[10px] text-gray-500 border border-white/10 rounded p-2 space-y-1"
                 >
                   <p>
                     {anchor.chain} · {anchor.status}
                   </p>
+                  {anchor.txId && <p className="break-all">tx: {anchor.txId}</p>}
                   {anchor.error && <p className="text-red-300">{anchor.error}</p>}
+                  {anchor.status !== 'anchored' && (
+                    <div className="flex gap-1">
+                      <input
+                        value={anchorTxInputs[anchor.id] ?? ''}
+                        onChange={(event) => {
+                          // Update tx input
+                          setAnchorTxInputs((prev) => ({
+                            ...prev,
+                            [anchor.id]: event.target.value,
+                          }));
+                        }}
+                        placeholder="Paste wallet tx id"
+                        className="flex-1 min-w-0 px-2 py-1 rounded bg-black/20 border border-white/10 text-[10px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Confirm anchor
+                          void handleConfirmAnchor(anchor.id);
+                        }}
+                        className="px-2 py-1 rounded border border-white/10 text-[10px]"
+                      >
+                        Confirm
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
               <button
