@@ -249,6 +249,8 @@ export function StudioPage(): ReactElement {
     if (!canvas || !context || activeTool === 'select') {
       return;
     }
+    // Capture pointer for stylus/touch freehand drawing
+    event.currentTarget.setPointerCapture(event.pointerId);
     // Start drawing
     pushUndo();
     drawingRef.current = true;
@@ -260,7 +262,9 @@ export function StudioPage(): ReactElement {
     context.lineJoin = 'round';
     context.strokeStyle = strokeColor;
     context.fillStyle = strokeColor;
-    context.lineWidth = activeTool === 'brush' ? strokeSize * 2 : strokeSize;
+    const pressure = event.pressure > 0 ? event.pressure : 1;
+    const baseWidth = activeTool === 'brush' ? strokeSize * 2 : strokeSize;
+    context.lineWidth = baseWidth * (activeTool === 'eraser' ? 2 : pressure);
     context.globalCompositeOperation = activeTool === 'eraser' ? 'destination-out' : 'source-over';
     if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
       // Begin stroke
@@ -720,7 +724,7 @@ export function StudioPage(): ReactElement {
                 ref={canvasRef}
                 width={720}
                 height={1020}
-                className="absolute inset-0 w-full h-full"
+                className="absolute inset-0 w-full h-full touch-none"
                 style={{ pointerEvents: activeTool === 'select' ? 'none' : 'auto' }}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
