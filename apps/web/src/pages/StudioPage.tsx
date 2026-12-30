@@ -523,6 +523,56 @@ export function StudioPage(): ReactElement {
   };
 
   /**
+   * Renders current page as PNG.
+   */
+  const handleRenderPng = (): void => {
+    const canvas = canvasRef.current;
+    if (!canvas || !activeProject) {
+      return;
+    }
+    // Create export canvas
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    // Get render context
+    const context = exportCanvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    // Draw base page
+    context.fillStyle = '#ffffff';
+    // Fill background
+    context.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    // Draw page artwork
+    context.drawImage(canvas, 0, 0);
+    // Draw panels
+    for (const panel of panels) {
+      const panelX = (panel.x / 100) * exportCanvas.width;
+      const panelY = (panel.y / 100) * exportCanvas.height;
+      const panelWidth = (panel.width / 100) * exportCanvas.width;
+      const panelHeight = (panel.height / 100) * exportCanvas.height;
+      // Draw panel border
+      context.strokeStyle = '#111111';
+      context.lineWidth = 3;
+      // Draw panel border
+      context.strokeRect(panelX, panelY, panelWidth, panelHeight);
+      if (panel.dialogue) {
+        // Draw dialogue
+        context.fillStyle = '#111111';
+        context.font = '16px sans-serif';
+        // Draw dialogue text
+        context.fillText(panel.dialogue, panelX + 10, panelY + panelHeight - 14);
+      }
+    }
+    // Download PNG render
+    const link = document.createElement('a');
+    link.href = exportCanvas.toDataURL('image/png');
+    link.download = `${activeProject.title.replace(/[^a-z0-9-_]+/gi, '_')}-page.png`;
+    // Trigger download
+    link.click();
+  };
+
+  /**
    * Exports the active project as a .mvx bundle.
    *
    * @returns Promise resolved when complete.
@@ -1210,13 +1260,24 @@ export function StudioPage(): ReactElement {
             <button
               type="button"
               onClick={() => {
+                // Render PNG
+                handleRenderPng();
+              }}
+              disabled={!activeProjectId}
+              className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
+            >
+              Render PNG (page)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 // Export MVX
                 void handleExportMvx();
               }}
               disabled={!activeProjectId}
               className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
             >
-              Export .mvx
+              Export .mvx (native)
             </button>
             <label className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center cursor-pointer">
               Import .mvx
