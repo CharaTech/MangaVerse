@@ -97,7 +97,7 @@ export function StudioPage(): ReactElement {
    * @returns Promise resolved when complete.
    */
   const handleCreateProject = async (): Promise<void> => {
-    if (!token || !title.trim()) {
+    if (!title.trim()) {
       return;
     }
     // Create a real project
@@ -112,7 +112,7 @@ export function StudioPage(): ReactElement {
    * @returns Promise resolved when complete.
    */
   const handleCreatePage = async (): Promise<void> => {
-    if (!token || !activeProjectId) {
+    if (!activeProjectId) {
       return;
     }
     const name = pageTitle.trim() || `Page ${pages.length + 1}`;
@@ -128,7 +128,7 @@ export function StudioPage(): ReactElement {
    * @returns Promise resolved when complete.
    */
   const handleAddPanel = async (): Promise<void> => {
-    if (!token || !activePageId) {
+    if (!activePageId) {
       return;
     }
     // Create a default panel
@@ -146,7 +146,7 @@ export function StudioPage(): ReactElement {
    * @returns Promise resolved when complete.
    */
   const handleApplyTemplate = async (template: (typeof PANEL_TEMPLATES)[number]): Promise<void> => {
-    if (!token || !activePageId) {
+    if (!activePageId) {
       return;
     }
     for (const panel of panels) {
@@ -171,7 +171,7 @@ export function StudioPage(): ReactElement {
    * @returns Promise resolved when complete.
    */
   const handleSavePanel = async (): Promise<void> => {
-    if (!token || !selectedPanelId) {
+    if (!selectedPanelId) {
       return;
     }
     // Save panel prompt/dialogue
@@ -188,7 +188,7 @@ export function StudioPage(): ReactElement {
    * @returns Promise resolved when complete.
    */
   const handleDeletePanel = async (): Promise<void> => {
-    if (!token || !selectedPanelId) {
+    if (!selectedPanelId) {
       return;
     }
     // Delete selected panel
@@ -227,7 +227,7 @@ export function StudioPage(): ReactElement {
                 // Create a new project
                 void handleCreateProject();
               }}
-              disabled={!token}
+              disabled={!title.trim()}
               className="px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm disabled:opacity-40"
             >
               Add
@@ -270,7 +270,7 @@ export function StudioPage(): ReactElement {
                   // Create a new page
                   void handleCreatePage();
                 }}
-                disabled={!token || !activeProjectId}
+                disabled={!activeProjectId}
                 className="px-3 py-2 rounded-lg bg-secondary/20 text-secondary text-sm disabled:opacity-40"
               >
                 +
@@ -332,7 +332,7 @@ export function StudioPage(): ReactElement {
                 // Add panel
                 void handleAddPanel();
               }}
-              disabled={!token || !activePageId}
+              disabled={!activePageId}
               className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm disabled:opacity-40"
             >
               Add panel
@@ -345,7 +345,7 @@ export function StudioPage(): ReactElement {
                   // Apply template
                   void handleApplyTemplate(template);
                 }}
-                disabled={!token || !activePageId}
+                disabled={!activePageId}
                 className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-gray-300 disabled:opacity-40"
               >
                 {template.label}
@@ -473,12 +473,10 @@ export function StudioPage(): ReactElement {
             <button
               type="button"
               onClick={() => {
-                if (token) {
-                  // Hash provenance locally
-                  void hashProvenance(token);
-                }
+                // Hash provenance locally
+                void hashProvenance(token);
               }}
-              disabled={!token || !activeProjectId}
+              disabled={!activeProjectId}
               className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
             >
               Hash provenance (local)

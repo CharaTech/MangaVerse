@@ -76,6 +76,16 @@ export interface StudioPanel {
   createdAt: string;
 }
 
+/**
+ * Creates a local id.
+ *
+ * @returns A random id.
+ */
+function localId(): string {
+  // Create a local unique id
+  return crypto.randomUUID();
+}
+
 /** Project store shape. */
 interface ProjectsState {
   /** Loaded projects for the signed-in user. */
@@ -97,7 +107,7 @@ interface ProjectsState {
    *
    * @param token - Access token.
    */
-  load: (token: string) => Promise<void>;
+  load: (token: string | null) => Promise<void>;
   /**
    * Creates a project.
    *
@@ -108,7 +118,7 @@ interface ProjectsState {
    * @param input.style - Style.
    */
   createProject: (
-    token: string,
+    token: string | null,
     input: { title: string; premise: string; style: string }
   ) => Promise<void>;
   /**
@@ -117,7 +127,7 @@ interface ProjectsState {
    * @param token - Access token.
    * @param projectId - Project id.
    */
-  selectProject: (token: string, projectId: string) => Promise<void>;
+  selectProject: (token: string | null, projectId: string) => Promise<void>;
   /**
    * Records an evolution signal.
    *
@@ -126,27 +136,27 @@ interface ProjectsState {
    * @param input.kind - Kind.
    * @param input.note - Note.
    */
-  recordSignal: (token: string, input: { kind: string; note: string }) => Promise<void>;
+  recordSignal: (token: string | null, input: { kind: string; note: string }) => Promise<void>;
   /**
    * Hashes provenance locally.
    *
    * @param token - Access token.
    */
-  hashProvenance: (token: string) => Promise<void>;
+  hashProvenance: (token: string | null) => Promise<void>;
   /**
    * Creates a page.
    *
    * @param token - Access token.
    * @param title - Page title.
    */
-  createPage: (token: string, title: string) => Promise<void>;
+  createPage: (token: string | null, title: string) => Promise<void>;
   /**
    * Selects a page and loads panels.
    *
    * @param token - Access token.
    * @param pageId - Page id.
    */
-  selectPage: (token: string, pageId: string) => Promise<void>;
+  selectPage: (token: string | null, pageId: string) => Promise<void>;
   /**
    * Creates a panel on the active page.
    *
@@ -154,13 +164,13 @@ interface ProjectsState {
    * @param input - Panel fields.
    * @param input.prompt - Prompt.
    * @param input.dialogue - Dialogue.
-   * @param input.x
-   * @param input.y
-   * @param input.width
-   * @param input.height
+   * @param input.x - X.
+   * @param input.y - Y.
+   * @param input.width - Width.
+   * @param input.height - Height.
    */
   createPanel: (
-    token: string,
+    token: string | null,
     input: {
       prompt: string;
       dialogue: string;
@@ -180,7 +190,7 @@ interface ProjectsState {
    * @param input.dialogue - Dialogue.
    */
   updatePanel: (
-    token: string,
+    token: string | null,
     panelId: string,
     input: { prompt?: string; dialogue?: string }
   ) => Promise<void>;
@@ -190,7 +200,7 @@ interface ProjectsState {
    * @param token - Access token.
    * @param panelId - Panel id.
    */
-  deletePanel: (token: string, panelId: string) => Promise<void>;
+  deletePanel: (token: string | null, panelId: string) => Promise<void>;
   /** Clears local state. */
   clear: () => void;
 }
@@ -208,6 +218,11 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
   load: async (token) => {
     // Update local state
     set({ loading: true });
+    if (!token) {
+      // Local demo mode: keep in-memory state
+      set({ loading: false });
+      return;
+    }
     try {
       // Fetch the user's projects
       const response = await apiRequest<{ projects: StudioProject[] }>('/api/v1.0/projects', {
@@ -227,6 +242,31 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
   },
 
   createProject: async (token, input) => {
+    if (!token) {
+      // Create local project
+      const now = new Date().toISOString();
+      const project: StudioProject = {
+        id: localId(),
+        ownerId: 'local',
+        title: input.title,
+        premise: input.premise,
+        style: input.style,
+        contentHash: null,
+        provenanceStatus: 'local',
+        createdAt: now,
+        updatedAt: now,
+      };
+      // Update local state
+      set((state) => ({
+        projects: [project, ...state.projects],
+        activeProjectId: project.id,
+        signals: [],
+        pages: [],
+        activePageId: null,
+        panels: [],
+      }));
+      return;
+    }
     // Create the project through the API
     const response = await apiRequest<{ project: StudioProject }>('/api/v1.0/projects', {
       method: 'POST',
@@ -247,6 +287,9 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
   selectProject: async (token, projectId) => {
     // Update local state
     set({ activeProjectId: projectId, signals: [], pages: [], activePageId: null, panels: [] });
+    if (!token) {
+      return;
+    }
     try {
       // Fetch project detail including evolution signals
       const response = await apiRequest<{ project: StudioProject; signals: EvolutionSignal[] }>(
@@ -286,6 +329,19 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     if (!projectId) {
       return;
     }
+    if (!token) {
+      // Record local signal
+      const signal: EvolutionSignal = {
+        id: localId(),
+        projectId,
+        kind: input.kind,
+        note: input.note,
+        createdAt: new Date().toISOString(),
+      };
+      // Update local state
+      set((state) => ({ signals: [signal, ...state.signals] }));
+      return;
+    }
     try {
       // Record the evolution signal through the API
       const response = await apiRequest<{ signal: EvolutionSignal }>(
@@ -308,6 +364,35 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     if (!projectId) {
       return;
     }
+    if (!token) {
+      // Compute a local hash in browser for demo mode
+      const project = get().projects.find((item) => item.id === projectId);
+      if (!project) {
+        return;
+      }
+      // Build canonical payload for hashing
+      const payload = JSON.stringify({
+        id: project.id,
+        title: project.title,
+        pages: get().pages,
+        panels: get().panels,
+      });
+      // Encode payload as bytes
+      const bytes = new TextEncoder().encode(payload);
+      // Compute SHA-256 digest
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      // Convert digest to hex
+      const hash = Array.from(new Uint8Array(digest))
+        .map((value) => value.toString(16).padStart(2, '0'))
+        .join('');
+      // Update local state
+      set((state) => ({
+        projects: state.projects.map((item) =>
+          item.id === projectId ? { ...item, contentHash: hash, provenanceStatus: 'hashed' } : item
+        ),
+      }));
+      return;
+    }
     try {
       // Hash provenance locally through the API (no chain write)
       const response = await apiRequest<{ project: StudioProject }>(
@@ -328,6 +413,19 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
   createPage: async (token, title) => {
     const projectId = get().activeProjectId;
     if (!projectId) {
+      return;
+    }
+    if (!token) {
+      // Create local page
+      const page: StudioPage = {
+        id: localId(),
+        projectId,
+        pageIndex: get().pages.length,
+        title,
+        createdAt: new Date().toISOString(),
+      };
+      // Update local state
+      set((state) => ({ pages: [...state.pages, page], activePageId: page.id, panels: [] }));
       return;
     }
     // Create page via API
@@ -354,6 +452,9 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     }
     // Update local state
     set({ activePageId: pageId, panels: [] });
+    if (!token) {
+      return;
+    }
     // Fetch page and panels
     const response = await apiRequest<{ page: StudioPage; panels: StudioPanel[] }>(
       `/api/v1.0/projects/${projectId}/pages/${pageId}`,
@@ -369,10 +470,33 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     if (!projectId || !pageId) {
       return;
     }
+    if (!token) {
+      // Create local panel
+      const order = get().panels.length;
+      const panel: StudioPanel = {
+        id: localId(),
+        pageId,
+        order,
+        x: input.x ?? (order % 2) * 50,
+        y: input.y ?? Math.floor(order / 2) * 50,
+        width: input.width ?? 50,
+        height: input.height ?? 50,
+        prompt: input.prompt,
+        dialogue: input.dialogue,
+        createdAt: new Date().toISOString(),
+      };
+      // Update local state
+      set((state) => ({ panels: [...state.panels, panel] }));
+      return;
+    }
     // Create panel via API
     const response = await apiRequest<{ panel: StudioPanel }>(
       `/api/v1.0/projects/${projectId}/pages/${pageId}/panels`,
-      { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(input) }
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
+      }
     );
     // Update local state
     set((state) => ({ panels: [...state.panels, response.panel] }));
@@ -382,6 +506,21 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     const projectId = get().activeProjectId;
     const pageId = get().activePageId;
     if (!projectId || !pageId) {
+      return;
+    }
+    if (!token) {
+      // Update local panel
+      set((state) => ({
+        panels: state.panels.map((panel) =>
+          panel.id === panelId
+            ? {
+                ...panel,
+                prompt: input.prompt ?? panel.prompt,
+                dialogue: input.dialogue ?? panel.dialogue,
+              }
+            : panel
+        ),
+      }));
       return;
     }
     // Update panel via API
@@ -405,6 +544,11 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     if (!projectId || !pageId) {
       return;
     }
+    if (!token) {
+      // Delete local panel
+      set((state) => ({ panels: state.panels.filter((panel) => panel.id !== panelId) }));
+      return;
+    }
     // Delete panel via API
     await apiRequest<{ deleted: boolean }>(
       `/api/v1.0/projects/${projectId}/pages/${pageId}/panels/${panelId}`,
@@ -418,7 +562,7 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
   },
 
   clear: () => {
-    // Update local state
+    // Clear local state
     set({
       projects: [],
       activeProjectId: null,
