@@ -19,6 +19,12 @@ export interface ApiConfig {
   databaseUrl: string | null;
   /** Redis connection URL (when using Redis cache). */
   redisUrl: string | null;
+  /** Fal API key (optional). */
+  falKey: string | null;
+  /** Replicate API token (optional). */
+  replicateApiToken: string | null;
+  /** ElevenLabs API key (optional). */
+  elevenLabsApiKey: string | null;
 }
 
 /**
@@ -43,6 +49,12 @@ export function loadConfig(): ApiConfig {
   const databaseUrl = process.env['DATABASE_URL'] ?? null;
   // Resolve optional Redis connection URL
   const redisUrl = process.env['REDIS_URL'] ?? null;
+  // Resolve optional Fal API key
+  const falKey = process.env['FAL_KEY'] ?? null;
+  // Resolve optional Replicate API token
+  const replicateApiToken = process.env['REPLICATE_API_TOKEN'] ?? null;
+  // Resolve optional ElevenLabs API key
+  const elevenLabsApiKey = process.env['ELEVENLABS_API_KEY'] ?? null;
 
   return {
     port,
@@ -53,5 +65,8 @@ export function loadConfig(): ApiConfig {
     databasePath,
     databaseUrl,
     redisUrl,
+    falKey,
+    replicateApiToken,
+    elevenLabsApiKey,
   };
 }

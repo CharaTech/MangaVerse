@@ -107,5 +107,21 @@ export function openDatabase(filename: string): DatabaseSync {
       FOREIGN KEY (manga_id) REFERENCES mangas(id)
     );
   `);
+  // Create AI jobs table
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS ai_jobs (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      status TEXT NOT NULL,
+      result_url TEXT,
+      error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id)
+    );
+  `);
   return database;
 }

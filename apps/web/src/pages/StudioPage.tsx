@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { SelectField } from '../components/StudioFields';
+import { useAiStore } from '../stores/ai';
 import { useProjectsStore } from '../stores/projects';
 import { useSessionStore } from '../stores/session';
 import { useStudioStore } from '../stores/studio';
@@ -126,6 +127,10 @@ export function StudioPage(): ReactElement {
   const deletePanel = useProjectsStore((state) => state.deletePanel);
   const saveDrawing = useProjectsStore((state) => state.saveDrawing);
   const clearProjects = useProjectsStore((state) => state.clear);
+  const aiJobs = useAiStore((state) => state.jobs);
+  const loadAiJobs = useAiStore((state) => state.load);
+  const createAiJob = useAiStore((state) => state.createJob);
+  const refreshAiJob = useAiStore((state) => state.refreshJob);
 
   const [title, setTitle] = useState('');
   const [pageTitle, setPageTitle] = useState('');
@@ -177,16 +182,21 @@ export function StudioPage(): ReactElement {
   const [fxOpacity, setFxOpacity] = useState(0.35);
   const [fxWidth, setFxWidth] = useState(2);
   const [toneGap, setToneGap] = useState(6);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiProvider, setAiProvider] = useState<'fal' | 'replicate' | 'elevenlabs'>('fal');
+  const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx'>('image');
 
   useEffect(() => {
     if (token) {
       // Load projects for the signed-in user
       void loadProjects(token);
+      // Load AI jobs
+      void loadAiJobs(token);
       return;
     }
     // Clear local state when signed out
     clearProjects();
-  }, [token, loadProjects, clearProjects]);
+  }, [token, loadProjects, clearProjects, loadAiJobs]);
 
   const activeProject = projects.find((project) => project.id === activeProjectId) ?? null;
   const activePage = pages.find((page) => page.id === activePageId) ?? null;
@@ -375,6 +385,17 @@ export function StudioPage(): ReactElement {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
     };
     image.src = previous;
+  };
+
+  /**
+   * Creates an AI job.
+   */
+  const handleCreateAiJob = async (): Promise<void> => {
+    if (!token || !aiPrompt.trim()) {
+      return;
+    }
+    // Create AI job
+    await createAiJob(token, { provider: aiProvider, kind: aiKind, prompt: aiPrompt.trim() });
   };
 
   /**
@@ -1631,6 +1652,98 @@ export function StudioPage(): ReactElement {
               </div>
             </div>
           )}
+          <div className="border-t border-white/10 pt-4">
+            <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">
+              AI Studio (adapters)
+            </p>
+            <div className="space-y-2">
+              <SelectField
+                label="Provider"
+                value={aiProvider}
+                options={[
+                  { value: 'fal', label: 'Fal (image)' },
+                  { value: 'replicate', label: 'Replicate (image)' },
+                  { value: 'elevenlabs', label: 'ElevenLabs (tts/sfx)' },
+                ]}
+                onChange={(value) => {
+                  // Update AI provider
+                  setAiProvider(value as 'fal' | 'replicate' | 'elevenlabs');
+                }}
+              />
+              <SelectField
+                label="Kind"
+                value={aiKind}
+                options={[
+                  { value: 'image', label: 'Image' },
+                  { value: 'tts', label: 'TTS' },
+                  { value: 'sfx', label: 'Audio SFX' },
+                ]}
+                onChange={(value) => {
+                  // Update AI kind
+                  setAiKind(value as 'image' | 'tts' | 'sfx');
+                }}
+              />
+              <textarea
+                value={aiPrompt}
+                onChange={(event) => {
+                  // Update AI prompt
+                  setAiPrompt(event.target.value);
+                }}
+                placeholder="Describe the image / voice / sound effect..."
+                className="w-full min-h-20 px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  // Create AI job
+                  void handleCreateAiJob();
+                }}
+                disabled={!token || !aiPrompt.trim()}
+                className="w-full px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm disabled:opacity-40"
+              >
+                Run AI job
+              </button>
+              <p className="text-[10px] text-gray-500">
+                Real adapter-backed jobs only. No fake outputs. If keys are missing, job returns
+                not_configured.
+              </p>
+              <div className="space-y-2 max-h-40 overflow-auto">
+                {aiJobs.slice(0, 5).map((job) => (
+                  <div
+                    key={job.id}
+                    className="rounded border border-white/10 p-2 text-[11px] text-gray-300"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        {job.provider}/{job.kind}
+                      </span>
+                      <span className="text-gray-500">{job.status}</span>
+                    </div>
+                    {job.error && <p className="text-red-300 mt-1">{job.error}</p>}
+                    {job.resultUrl && (
+                      <a
+                        className="text-primary underline mt-1 block break-all"
+                        href={job.resultUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Result
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void refreshAiJob(token, job.id);
+                      }}
+                      className="mt-1 text-gray-400 underline"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </aside>
 
         <section className="bg-brand-surface border border-white/10 rounded-xl p-4">

@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import { SqliteAiJobStore } from './services/ai-job-store.js';
 import { SqliteMangaStore } from './services/manga-store-sqlite.js';
 import { checkPostgres, createPostgresClient } from './services/postgres.js';
 import { SqliteProjectStore } from './services/project-store-sqlite.js';
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
     users: new SqliteUserStore(database),
     projects: new SqliteProjectStore(database),
     mangas: new SqliteMangaStore(database),
+    aiJobs: new SqliteAiJobStore(database),
     health: {
       cacheName: config.redisUrl ? 'redis' : 'memory',
       databaseName: config.databaseUrl ? 'postgres' : 'sqlite',

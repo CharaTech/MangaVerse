@@ -5,11 +5,13 @@ import type { Express } from 'express';
 import type { ApiConfig } from './config.js';
 import { loadConfig } from './config.js';
 import { errorHandler } from './middleware/error-handler.js';
+import { createAiRouter } from './routes/ai.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
 import type { HealthDependencies } from './routes/health.js';
 import { createMangaRouter } from './routes/manga.js';
 import { createProjectsRouter } from './routes/projects.js';
+import { InMemoryAiJobStore, type AiJobStore } from './services/ai-job-store.js';
 import type { SqliteMangaStore } from './services/manga-store-sqlite.js';
 import {
   InMemoryProjectStore,
@@ -228,6 +230,8 @@ export interface AppDependencies {
   projects?: ProjectStore;
   /** Manga store implementation. */
   mangas?: SqliteMangaStore;
+  /** AI job store implementation. */
+  aiJobs?: AiJobStore;
   /** Health/readiness dependency checks. */
   health?: HealthDependencies;
 }
@@ -266,6 +270,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     // Mount manga router
     app.use('/api/v1.0/manga', createMangaRouter(config, dependencies.mangas));
   }
+  // Mount versioned AI endpoints (authenticated)
+  const aiJobs = dependencies.aiJobs ?? new InMemoryAiJobStore();
+  // Mount AI router
+  app.use('/api/v1.0/ai', createAiRouter(config, aiJobs));
 
   // Central error handler (must be registered last)
   app.use(errorHandler);

@@ -1,0 +1,197 @@
+import type { ApiConfig } from '../config.js';
+
+/** AI generation request. */
+export interface AiGenerationRequest {
+  /** Provider name. */
+  provider: 'fal' | 'replicate' | 'elevenlabs';
+  /** Generation kind. */
+  kind: 'image' | 'tts' | 'sfx';
+  /** Prompt text. */
+  prompt: string;
+}
+
+/** AI generation result. */
+export interface AiGenerationResult {
+  /** Result status. */
+  status: 'completed' | 'not_configured' | 'failed';
+  /** Result URL when available. */
+  resultUrl?: string;
+  /** Error message when failed/not configured. */
+  error?: string;
+}
+
+/**
+ * Runs an AI generation request.
+ *
+ * @param config - API config.
+ * @param request - Generation request.
+ * @returns Generation result.
+ */
+export async function runAiGeneration(
+  config: ApiConfig,
+  request: AiGenerationRequest
+): Promise<AiGenerationResult> {
+  if (request.provider === 'fal') {
+    return runFalGeneration(config, request);
+  }
+  if (request.provider === 'replicate') {
+    return runReplicateGeneration(config, request);
+  }
+  return runElevenLabsGeneration(config, request);
+}
+
+/**
+ * Runs Fal generation.
+ *
+ * @param config - API config.
+ * @param request - Request.
+ * @returns Result.
+ */
+async function runFalGeneration(
+  config: ApiConfig,
+  request: AiGenerationRequest
+): Promise<AiGenerationResult> {
+  if (!config.falKey) {
+    return { status: 'not_configured', error: 'FAL_KEY is not configured.' };
+  }
+  if (request.kind !== 'image') {
+    return { status: 'failed', error: 'Fal adapter currently supports image generation only.' };
+  }
+  // Call Fal queue endpoint
+  const response = await fetch('https://queue.fal.run/fal-ai/fast-sdxl', {
+    method: 'POST',
+    headers: {
+      Authorization: `Key ${config.falKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prompt: request.prompt }),
+  });
+  if (!response.ok) {
+    // Return provider error
+    const text = await response.text();
+    return { status: 'failed', error: `Fal request failed: ${text.slice(0, 200)}` };
+  }
+  // Parse Fal response
+  const falPayload = (await response.json()) as {
+    images?: Array<{ url?: string }>;
+    response_url?: string;
+  };
+  const url = falPayload.images?.[0]?.url;
+  if (url) {
+    return { status: 'completed', resultUrl: url };
+  }
+  if (falPayload.response_url) {
+    return {
+      status: 'failed',
+      error: 'Fal queued the request; queue polling is not implemented yet.',
+    };
+  }
+  return { status: 'failed', error: 'Fal returned no image URL.' };
+}
+
+/**
+ * Runs Replicate generation.
+ *
+ * @param config - API config.
+ * @param request - Request.
+ * @returns Result.
+ */
+async function runReplicateGeneration(
+  config: ApiConfig,
+  request: AiGenerationRequest
+): Promise<AiGenerationResult> {
+  if (!config.replicateApiToken) {
+    return { status: 'not_configured', error: 'REPLICATE_API_TOKEN is not configured.' };
+  }
+  if (request.kind !== 'image') {
+    return {
+      status: 'failed',
+      error: 'Replicate adapter currently supports image generation only.',
+    };
+  }
+  // Call Replicate predictions endpoint
+  const response = await fetch(
+    'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.replicateApiToken}`,
+        'Content-Type': 'application/json',
+        Prefer: 'wait',
+      },
+      body: JSON.stringify({ input: { prompt: request.prompt } }),
+    }
+  );
+  if (!response.ok) {
+    // Return provider error
+    const text = await response.text();
+    return { status: 'failed', error: `Replicate request failed: ${text.slice(0, 200)}` };
+  }
+  // Parse Replicate response
+  const replicatePayload = (await response.json()) as {
+    output?: string[] | string;
+    status?: string;
+    error?: string;
+  };
+  if (replicatePayload.error) {
+    return { status: 'failed', error: replicatePayload.error };
+  }
+  const output = Array.isArray(replicatePayload.output)
+    ? replicatePayload.output[0]
+    : replicatePayload.output;
+  if (typeof output === 'string' && output.length > 0) {
+    return { status: 'completed', resultUrl: output };
+  }
+  return {
+    status: 'failed',
+    error: `Replicate returned no output (status: ${replicatePayload.status ?? 'unknown'}).`,
+  };
+}
+
+/**
+ * Runs ElevenLabs generation.
+ *
+ * @param config - API config.
+ * @param request - Request.
+ * @returns Result.
+ */
+async function runElevenLabsGeneration(
+  config: ApiConfig,
+  request: AiGenerationRequest
+): Promise<AiGenerationResult> {
+  if (!config.elevenLabsApiKey) {
+    return { status: 'not_configured', error: 'ELEVENLABS_API_KEY is not configured.' };
+  }
+  if (request.kind !== 'tts' && request.kind !== 'sfx') {
+    return { status: 'failed', error: 'ElevenLabs adapter supports tts/sfx only.' };
+  }
+  // Use ElevenLabs text-to-speech endpoint for TTS (SFX uses sound-generation API when available)
+  const endpoint =
+    request.kind === 'sfx'
+      ? 'https://api.elevenlabs.io/v1/sound-generation'
+      : 'https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM';
+  const body =
+    request.kind === 'sfx'
+      ? { text: request.prompt }
+      : { text: request.prompt, model_id: 'eleven_multilingual_v2' };
+  // Call ElevenLabs API
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'xi-api-key': config.elevenLabsApiKey,
+      'Content-Type': 'application/json',
+      Accept: 'audio/mpeg',
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    // Return provider error
+    const text = await response.text();
+    return { status: 'failed', error: `ElevenLabs request failed: ${text.slice(0, 200)}` };
+  }
+  // Return audio as data URL placeholder is not safe; report completed without fake URL
+  return {
+    status: 'failed',
+    error: 'ElevenLabs returned audio bytes; binary asset storage is not wired yet (no fake URL).',
+  };
+}
