@@ -186,6 +186,7 @@ export function StudioPage(): ReactElement {
   const [aiProvider, setAiProvider] = useState<'fal' | 'replicate' | 'elevenlabs'>('fal');
   const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx'>('image');
   const [aiAssetUrls, setAiAssetUrls] = useState<Record<string, string>>({});
+  const [mobilePanel, setMobilePanel] = useState<'tools' | 'canvas' | 'inspector'>('canvas');
 
   useEffect(() => {
     if (token) {
@@ -1314,993 +1315,1017 @@ export function StudioPage(): ReactElement {
   };
 
   return (
-    <main className="min-h-[calc(100vh-140px)] px-4 py-6">
-      <div className="max-w-[1700px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr_320px] gap-4">
-        <aside className="bg-brand-surface border border-white/10 rounded-xl p-4 space-y-4">
-          <div>
-            <p className="text-xs text-primary tracking-[0.2em] uppercase">Projects</p>
-            <p className="text-xs text-gray-500 mt-1">
-              {user ? user.displayName : 'Sign in to save work'}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <input
-              value={title}
-              onChange={(event) => {
-                // Update title
-                setTitle(event.target.value);
-              }}
-              placeholder="New project title"
-              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
-            />
+    <main className="min-h-[calc(100vh-140px)] px-3 sm:px-4 py-4 sm:py-6">
+      <div className="max-w-[1700px] mx-auto">
+        <div className="lg:hidden flex gap-2 mb-3">
+          {(['tools', 'canvas', 'inspector'] as const).map((panel) => (
             <button
+              key={panel}
               type="button"
               onClick={() => {
-                // Create a new project
-                void handleCreateProject();
+                // Switch mobile panel
+                setMobilePanel(panel);
               }}
-              disabled={!title.trim()}
-              className="px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm disabled:opacity-40"
+              className={`flex-1 px-3 py-2 rounded-lg border text-sm ${mobilePanel === panel ? 'border-primary/50 bg-primary/10 text-primary' : 'border-white/10 text-gray-300'}`}
             >
-              Add
+              {panel}
             </button>
-          </div>
-          <div className="space-y-2 max-h-40 overflow-auto">
-            {projects.map((project) => (
-              <button
-                key={project.id}
-                type="button"
-                onClick={() => {
-                  // Select a project
-                  void selectProject(token, project.id);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${activeProjectId === project.id ? 'border-primary/40 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
-              >
-                {project.title}
-              </button>
-            ))}
-            {projects.length === 0 && <p className="text-xs text-gray-500">No projects yet.</p>}
-          </div>
-
-          <div className="border-t border-white/10 pt-4">
-            <p className="text-xs text-secondary tracking-[0.2em] uppercase mb-2">Pages</p>
-            <div className="flex gap-2 mb-2">
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr_320px] gap-4">
+          <aside
+            className={`bg-brand-surface border border-white/10 rounded-xl p-4 space-y-4 ${mobilePanel === 'tools' ? 'block' : 'hidden'} lg:block`}
+          >
+            <div>
+              <p className="text-xs text-primary tracking-[0.2em] uppercase">Projects</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {user ? user.displayName : 'Sign in to save work'}
+              </p>
+            </div>
+            <div className="flex gap-2">
               <input
-                value={pageTitle}
+                value={title}
                 onChange={(event) => {
-                  // Update page title
-                  setPageTitle(event.target.value);
+                  // Update title
+                  setTitle(event.target.value);
                 }}
-                placeholder="Page title"
+                placeholder="New project title"
                 className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
               />
               <button
                 type="button"
                 onClick={() => {
-                  // Create a new page
-                  void handleCreatePage();
+                  // Create a new project
+                  void handleCreateProject();
                 }}
-                disabled={!activeProjectId}
-                className="px-3 py-2 rounded-lg bg-secondary/20 text-secondary text-sm disabled:opacity-40"
+                disabled={!title.trim()}
+                className="px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm disabled:opacity-40"
               >
-                +
+                Add
               </button>
             </div>
             <div className="space-y-2 max-h-40 overflow-auto">
-              {pages.map((page) => (
+              {projects.map((project) => (
                 <button
-                  key={page.id}
+                  key={project.id}
                   type="button"
                   onClick={() => {
-                    // Select a page
-                    void selectPage(token, page.id);
-                    // Clear panel selection
-                    setSelectedPanelId(null);
+                    // Select a project
+                    void selectProject(token, project.id);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${activePageId === page.id ? 'border-secondary/40 bg-secondary/10 text-white' : 'border-white/10 text-gray-300'}`}
+                  className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${activeProjectId === project.id ? 'border-primary/40 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
                 >
-                  {page.pageIndex + 1}. {page.title}
+                  {project.title}
                 </button>
               ))}
-              {activeProjectId && pages.length === 0 && (
-                <p className="text-xs text-gray-500">No pages yet.</p>
-              )}
+              {projects.length === 0 && <p className="text-xs text-gray-500">No projects yet.</p>}
             </div>
-          </div>
 
-          <div className="border-t border-white/10 pt-4">
-            <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tools</p>
-            <div className="grid grid-cols-2 gap-2">
-              {TOOLS.map((tool) => (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => {
-                    // Set active tool
-                    setActiveTool(tool.id);
-                  }}
-                  className={`px-2 py-2 rounded-lg border text-xs ${activeTool === tool.id ? 'border-primary/50 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
-                >
-                  {tool.label}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 space-y-2">
-              <label className="block text-xs text-gray-400">
-                Color
+            <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-secondary tracking-[0.2em] uppercase mb-2">Pages</p>
+              <div className="flex gap-2 mb-2">
                 <input
-                  type="color"
-                  value={strokeColor}
+                  value={pageTitle}
                   onChange={(event) => {
-                    // Update color
-                    setStrokeColor(event.target.value);
+                    // Update page title
+                    setPageTitle(event.target.value);
                   }}
-                  className="mt-1 w-full h-8 rounded"
+                  placeholder="Page title"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
                 />
-              </label>
-              <label className="block text-xs text-gray-400">
-                Size: {strokeSize}px
-                <input
-                  type="range"
-                  min={1}
-                  max={24}
-                  value={strokeSize}
-                  onChange={(event) => {
-                    // Update size
-                    setStrokeSize(Number(event.target.value));
-                  }}
-                  className="w-full"
-                />
-              </label>
-              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    // Undo
-                    handleUndo();
+                    // Create a new page
+                    void handleCreatePage();
                   }}
-                  className="flex-1 px-2 py-2 rounded-lg border border-white/10 text-xs"
+                  disabled={!activeProjectId}
+                  className="px-3 py-2 rounded-lg bg-secondary/20 text-secondary text-sm disabled:opacity-40"
                 >
-                  Undo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Redo
-                    handleRedo();
-                  }}
-                  className="flex-1 px-2 py-2 rounded-lg border border-white/10 text-xs"
-                >
-                  Redo
+                  +
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  // Reset artwork
-                  handleResetArtwork();
-                }}
-                className="mt-2 w-full px-2 py-2 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10"
-              >
-                Reset page artwork
-              </button>
-            </div>
-          </div>
-
-          {activeTool === 'sfx' && (
-            <div className="border-t border-white/10 pt-4">
-              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">SFX Studio</p>
-              <div className="space-y-2">
-                <div className="flex flex-wrap gap-1">
-                  {SFX_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        // Apply SFX preset
-                        setSfxText(preset);
-                      }}
-                      className={`px-2 py-1 rounded border text-[10px] ${sfxText === preset ? 'border-primary text-primary' : 'border-white/10 text-gray-400'}`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  value={sfxText}
-                  onChange={(event) => {
-                    // Update SFX text
-                    setSfxText(event.target.value);
-                  }}
-                  placeholder="Custom SFX text"
-                  className="w-full px-2 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
-                />
-                <SelectField
-                  label="Font"
-                  value={sfxFont}
-                  options={FONT_PRESETS.map((font) => ({
-                    value: font,
-                    label: font.split(',')[0] ?? font,
-                  }))}
-                  onChange={(value) => {
-                    // Update SFX font
-                    setSfxFont(value as (typeof FONT_PRESETS)[number]);
-                  }}
-                />
-                <label className="block text-xs text-gray-400">
-                  Size: {sfxSize}px
-                  <input
-                    type="range"
-                    min={24}
-                    max={140}
-                    value={sfxSize}
-                    onChange={(event) => {
-                      setSfxSize(Number(event.target.value));
+              <div className="space-y-2 max-h-40 overflow-auto">
+                {pages.map((page) => (
+                  <button
+                    key={page.id}
+                    type="button"
+                    onClick={() => {
+                      // Select a page
+                      void selectPage(token, page.id);
+                      // Clear panel selection
+                      setSelectedPanelId(null);
                     }}
-                    className="w-full"
-                  />
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="text-xs text-gray-400">
-                    Fill
-                    <input
-                      type="color"
-                      value={sfxColor}
-                      onChange={(event) => {
-                        setSfxColor(event.target.value);
-                      }}
-                      className="mt-1 w-full h-8 rounded"
-                    />
-                  </label>
-                  <label className="text-xs text-gray-400">
-                    Outline
-                    <input
-                      type="color"
-                      value={sfxOutline}
-                      onChange={(event) => {
-                        setSfxOutline(event.target.value);
-                      }}
-                      className="mt-1 w-full h-8 rounded"
-                    />
-                  </label>
-                </div>
-                <label className="block text-xs text-gray-400">
-                  Outline width: {sfxOutlineWidth}
-                  <input
-                    type="range"
-                    min={0}
-                    max={12}
-                    value={sfxOutlineWidth}
-                    onChange={(event) => {
-                      setSfxOutlineWidth(Number(event.target.value));
-                    }}
-                    className="w-full"
-                  />
-                </label>
-                <label className="block text-xs text-gray-400">
-                  Rotation: {sfxRotation}°
-                  <input
-                    type="range"
-                    min={-45}
-                    max={45}
-                    value={sfxRotation}
-                    onChange={(event) => {
-                      setSfxRotation(Number(event.target.value));
-                    }}
-                    className="w-full"
-                  />
-                </label>
-                <label className="text-xs text-gray-400 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={sfxShadow}
-                    onChange={(event) => {
-                      setSfxShadow(event.target.checked);
-                    }}
-                  />
-                  Shadow
-                </label>
-                <p className="text-[10px] text-gray-500">
-                  Select SFX tool, then click canvas to stamp. Configurable text, font, color,
-                  outline, rotation, shadow.
-                </p>
+                    className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${activePageId === page.id ? 'border-secondary/40 bg-secondary/10 text-white' : 'border-white/10 text-gray-300'}`}
+                  >
+                    {page.pageIndex + 1}. {page.title}
+                  </button>
+                ))}
+                {activeProjectId && pages.length === 0 && (
+                  <p className="text-xs text-gray-500">No pages yet.</p>
+                )}
               </div>
             </div>
-          )}
 
-          {(activeTool === 'fx' || activeTool === 'speedline') && (
             <div className="border-t border-white/10 pt-4">
-              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">FX Studio</p>
-              <div className="space-y-2">
-                <SelectField
-                  label="Effect"
-                  value={fxType}
-                  options={[
-                    { value: 'radial-burst', label: 'Radial burst' },
-                    { value: 'h-speed', label: 'Horizontal speed' },
-                    { value: 'v-speed', label: 'Vertical speed' },
-                    { value: 'diagonal', label: 'Diagonal action' },
-                    { value: 'halftone', label: 'Halftone' },
-                    { value: 'vignette', label: 'Vignette' },
-                    { value: 'impact', label: 'Impact flash' },
-                  ]}
-                  onChange={(value) => {
-                    // Update FX type
-                    setFxType(value as typeof fxType);
-                  }}
-                />
-                <label className="block text-xs text-gray-400">
-                  Intensity: {fxIntensity}
-                  <input
-                    type="range"
-                    min={6}
-                    max={60}
-                    value={fxIntensity}
-                    onChange={(event) => {
-                      setFxIntensity(Number(event.target.value));
+              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tools</p>
+              <div className="grid grid-cols-2 gap-2">
+                {TOOLS.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => {
+                      // Set active tool
+                      setActiveTool(tool.id);
                     }}
-                    className="w-full"
+                    className={`px-2 py-2 rounded-lg border text-xs ${activeTool === tool.id ? 'border-primary/50 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
+                  >
+                    {tool.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 space-y-2">
+                <label className="block text-xs text-gray-400">
+                  Color
+                  <input
+                    type="color"
+                    value={strokeColor}
+                    onChange={(event) => {
+                      // Update color
+                      setStrokeColor(event.target.value);
+                    }}
+                    className="mt-1 w-full h-8 rounded"
                   />
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="text-xs text-gray-400">
-                    Color
-                    <input
-                      type="color"
-                      value={fxColor}
-                      onChange={(event) => {
-                        setFxColor(event.target.value);
-                      }}
-                      className="mt-1 w-full h-8 rounded"
-                    />
-                  </label>
-                  <label className="text-xs text-gray-400">
-                    Secondary
-                    <input
-                      type="color"
-                      value={fxSecondary}
-                      onChange={(event) => {
-                        setFxSecondary(event.target.value);
-                      }}
-                      className="mt-1 w-full h-8 rounded"
-                    />
-                  </label>
-                </div>
                 <label className="block text-xs text-gray-400">
-                  Line width: {fxWidth}px
+                  Size: {strokeSize}px
                   <input
                     type="range"
                     min={1}
-                    max={12}
-                    value={fxWidth}
+                    max={24}
+                    value={strokeSize}
                     onChange={(event) => {
-                      // Update FX line width
-                      setFxWidth(Number(event.target.value));
+                      // Update size
+                      setStrokeSize(Number(event.target.value));
                     }}
                     className="w-full"
                   />
                 </label>
-                <label className="block text-xs text-gray-400">
-                  Opacity: {Math.round(fxOpacity * 100)}%
-                  <input
-                    type="range"
-                    min={5}
-                    max={100}
-                    value={Math.round(fxOpacity * 100)}
-                    onChange={(event) => {
-                      // Update FX opacity
-                      setFxOpacity(Number(event.target.value) / 100);
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Undo
+                      handleUndo();
                     }}
-                    className="w-full"
-                  />
-                </label>
-                <p className="text-[10px] text-gray-500">
-                  Select FX tool, then click canvas to apply background/action effects (burst,
-                  speed, halftone, vignette, impact). Use layers for non-destructive composition.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {activeTool === 'tone' && (
-            <div className="border-t border-white/10 pt-4">
-              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tone Studio</p>
-              <div className="space-y-2">
-                <label className="block text-xs text-gray-400">
-                  Dot gap: {toneGap}px
-                  <input
-                    type="range"
-                    min={3}
-                    max={16}
-                    value={toneGap}
-                    onChange={(event) => {
-                      // Update tone gap
-                      setToneGap(Number(event.target.value));
-                    }}
-                    className="w-full"
-                  />
-                </label>
-                <p className="text-[10px] text-gray-500">
-                  Drag on canvas to paint screentone dots. Size controls brush area; gap controls
-                  texture density.
-                </p>
-              </div>
-            </div>
-          )}
-          <div className="border-t border-white/10 pt-4">
-            <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">
-              AI Studio (adapters)
-            </p>
-            <div className="space-y-2">
-              <SelectField
-                label="Provider"
-                value={aiProvider}
-                options={[
-                  { value: 'fal', label: 'Fal (image)' },
-                  { value: 'replicate', label: 'Replicate (image)' },
-                  { value: 'elevenlabs', label: 'ElevenLabs (tts/sfx)' },
-                ]}
-                onChange={(value) => {
-                  // Update AI provider
-                  setAiProvider(value as 'fal' | 'replicate' | 'elevenlabs');
-                }}
-              />
-              <SelectField
-                label="Kind"
-                value={aiKind}
-                options={[
-                  { value: 'image', label: 'Image' },
-                  { value: 'tts', label: 'TTS' },
-                  { value: 'sfx', label: 'Audio SFX' },
-                ]}
-                onChange={(value) => {
-                  // Update AI kind
-                  setAiKind(value as 'image' | 'tts' | 'sfx');
-                }}
-              />
-              <textarea
-                value={aiPrompt}
-                onChange={(event) => {
-                  // Update AI prompt
-                  setAiPrompt(event.target.value);
-                }}
-                placeholder="Describe the image / voice / sound effect..."
-                className="w-full min-h-20 px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  // Create AI job
-                  void handleCreateAiJob();
-                }}
-                disabled={!token || !aiPrompt.trim()}
-                className="w-full px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm disabled:opacity-40"
-              >
-                Run AI job
-              </button>
-              <p className="text-[10px] text-gray-500">
-                Real adapter-backed jobs only. No fake outputs. If keys are missing, job returns
-                not_configured.
-              </p>
-              <div className="space-y-2 max-h-56 overflow-auto">
-                {aiJobs.slice(0, 5).map((job) => (
-                  <div
-                    key={job.id}
-                    className="rounded border border-white/10 p-2 text-[11px] text-gray-300 space-y-1"
+                    className="flex-1 px-2 py-2 rounded-lg border border-white/10 text-xs"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span>
-                        {job.provider}/{job.kind}
-                      </span>
-                      <span className="text-gray-500">{job.status}</span>
-                    </div>
-                    {job.error && <p className="text-red-300">{job.error}</p>}
-                    {job.resultUrl && !aiAssetUrls[job.id] && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          // Load AI asset preview
-                          void handleLoadAiAsset(job.id, job.resultUrl as string);
-                        }}
-                        className="text-primary underline"
-                      >
-                        Load preview
-                      </button>
-                    )}
-                    {aiAssetUrls[job.id] && job.kind === 'image' && (
-                      <img
-                        src={aiAssetUrls[job.id]}
-                        alt="AI result"
-                        className="w-full rounded border border-white/10"
-                      />
-                    )}
-                    {aiAssetUrls[job.id] && job.kind !== 'image' && (
-                      <audio controls src={aiAssetUrls[job.id]} className="w-full" />
-                    )}
-                    {job.resultUrl && job.kind === 'image' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          // Apply AI image to active layer
-                          void handleApplyAiImage(job.resultUrl as string);
-                        }}
-                        className="text-secondary underline"
-                      >
-                        Apply to active layer
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        // Refresh AI job
-                        void refreshAiJob(token, job.id);
-                      }}
-                      className="text-gray-400 underline"
-                    >
-                      Refresh
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        <section className="bg-brand-surface border border-white/10 rounded-xl p-4">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div>
-              <p className="text-xs text-gray-500">Manga Canvas</p>
-              <h1 className="font-display text-xl font-bold">
-                {activeProject?.title ?? 'Select or create a project'}
-              </h1>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-gray-400">
-              <span>Zoom</span>
-              <input
-                type="range"
-                min={50}
-                max={140}
-                value={zoom}
-                onChange={(event) => {
-                  // Update zoom
-                  setZoom(Number(event.target.value));
-                }}
-              />
-              <span>{zoom}%</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-4">
-            <button
-              type="button"
-              onClick={() => {
-                // Add panel
-                void handleAddPanel();
-              }}
-              disabled={!activePageId}
-              className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm disabled:opacity-40"
-            >
-              Add panel
-            </button>
-            {PANEL_TEMPLATES.map((template) => (
-              <button
-                key={template.label}
-                type="button"
-                onClick={() => {
-                  // Apply template
-                  void handleApplyTemplate(template);
-                }}
-                disabled={!activePageId}
-                className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-gray-300 disabled:opacity-40"
-              >
-                {template.label}
-              </button>
-            ))}
-            <span className="text-xs text-gray-500 self-center ml-2">
-              Tool: <span className="text-white">{activeTool}</span>
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex gap-2 flex-wrap items-center">
-              <span className="text-xs text-gray-500">Layers:</span>
-              {(['sketch', 'tones', 'ink'] as const).map((name) => (
+                    Undo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Redo
+                      handleRedo();
+                    }}
+                    className="flex-1 px-2 py-2 rounded-lg border border-white/10 text-xs"
+                  >
+                    Redo
+                  </button>
+                </div>
                 <button
-                  key={name}
                   type="button"
                   onClick={() => {
-                    // Select layer
-                    setActiveLayer(name);
+                    // Reset artwork
+                    handleResetArtwork();
                   }}
-                  className={`px-2 py-1 rounded border text-xs ${activeLayer === name ? 'border-primary text-primary bg-primary/10' : 'border-white/10 text-gray-400'}`}
+                  className="mt-2 w-full px-2 py-2 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10"
                 >
-                  {name}
+                  Reset page artwork
                 </button>
-              ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {(['sketch', 'tones', 'ink'] as const).map((name) => (
-                <div key={`cfg-${name}`} className="rounded border border-white/10 p-2 space-y-1">
-                  <label className="text-[10px] text-gray-400 flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={visibleLayers[name]}
-                      onChange={(event) => {
-                        // Toggle layer visibility
-                        setVisibleLayers((prev) => ({ ...prev, [name]: event.target.checked }));
-                      }}
-                    />
-                    {name}
-                  </label>
-                  <label className="block text-[10px] text-gray-500">
-                    {Math.round(layerOpacity[name] * 100)}%
+
+            {activeTool === 'sfx' && (
+              <div className="border-t border-white/10 pt-4">
+                <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">SFX Studio</p>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1">
+                    {SFX_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          // Apply SFX preset
+                          setSfxText(preset);
+                        }}
+                        className={`px-2 py-1 rounded border text-[10px] ${sfxText === preset ? 'border-primary text-primary' : 'border-white/10 text-gray-400'}`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    value={sfxText}
+                    onChange={(event) => {
+                      // Update SFX text
+                      setSfxText(event.target.value);
+                    }}
+                    placeholder="Custom SFX text"
+                    className="w-full px-2 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
+                  />
+                  <SelectField
+                    label="Font"
+                    value={sfxFont}
+                    options={FONT_PRESETS.map((font) => ({
+                      value: font,
+                      label: font.split(',')[0] ?? font,
+                    }))}
+                    onChange={(value) => {
+                      // Update SFX font
+                      setSfxFont(value as (typeof FONT_PRESETS)[number]);
+                    }}
+                  />
+                  <label className="block text-xs text-gray-400">
+                    Size: {sfxSize}px
                     <input
                       type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(layerOpacity[name] * 100)}
+                      min={24}
+                      max={140}
+                      value={sfxSize}
                       onChange={(event) => {
-                        // Update layer opacity
-                        setLayerOpacity((prev) => ({
-                          ...prev,
-                          [name]: Number(event.target.value) / 100,
-                        }));
+                        setSfxSize(Number(event.target.value));
                       }}
                       className="w-full"
                     />
                   </label>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
-            <div
-              ref={pageRef}
-              className="relative bg-white rounded-sm shadow-2xl"
-              style={{ width: `${(720 * zoom) / 100}px`, height: `${(1020 * zoom) / 100}px` }}
-              onPointerMove={(event) => {
-                // Drag panel
-                handlePanelPointerMove(event);
-              }}
-              onPointerUp={() => {
-                // End panel drag
-                void handlePanelPointerUp();
-              }}
-            >
-              <canvas
-                ref={sketchCanvasRef}
-                width={720}
-                height={1020}
-                className="absolute inset-0 w-full h-full touch-none"
-                style={{
-                  pointerEvents:
-                    activeTool !== 'select' && activeLayer === 'sketch' ? 'auto' : 'none',
-                  opacity: visibleLayers.sketch ? 1 : 0,
-                  zIndex: activeLayer === 'sketch' ? 10 : 1,
-                }}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={() => {
-                  // Finish drawing
-                  handlePointerUp();
-                }}
-                onPointerLeave={() => {
-                  // Finish drawing
-                  handlePointerUp();
-                }}
-              />
-              <canvas
-                ref={tonesCanvasRef}
-                width={720}
-                height={1020}
-                className="absolute inset-0 w-full h-full touch-none"
-                style={{
-                  pointerEvents:
-                    activeTool !== 'select' && activeLayer === 'tones' ? 'auto' : 'none',
-                  opacity: visibleLayers.tones ? 1 : 0,
-                  zIndex: activeLayer === 'tones' ? 10 : 2,
-                }}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={() => {
-                  // Finish drawing
-                  handlePointerUp();
-                }}
-                onPointerLeave={() => {
-                  // Finish drawing
-                  handlePointerUp();
-                }}
-              />
-              <canvas
-                ref={canvasRef}
-                width={720}
-                height={1020}
-                className="absolute inset-0 w-full h-full touch-none"
-                style={{
-                  pointerEvents: activeTool !== 'select' && activeLayer === 'ink' ? 'auto' : 'none',
-                  opacity: visibleLayers.ink ? 1 : 0,
-                  zIndex: activeLayer === 'ink' ? 10 : 3,
-                }}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={() => {
-                  // Finish drawing
-                  handlePointerUp();
-                }}
-                onPointerLeave={() => {
-                  // Finish drawing
-                  handlePointerUp();
-                }}
-              />
-              {panels.map((panel) => (
-                <div
-                  key={panel.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    // Select panel
-                    setSelectedPanelId(panel.id);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      // Select panel
-                      setSelectedPanelId(panel.id);
-                    }
-                  }}
-                  onPointerDown={(event) => {
-                    // Start panel move
-                    handlePanelPointerDown(event, panel.id, 'move');
-                  }}
-                  onPointerMove={(event) => {
-                    // Drag panel
-                    handlePanelPointerMove(event);
-                  }}
-                  onPointerUp={() => {
-                    // End panel drag
-                    void handlePanelPointerUp();
-                  }}
-                  className={`absolute border-2 ${selectedPanelId === panel.id ? 'border-primary bg-primary/5' : 'border-black/80 bg-transparent'} rounded-sm p-2 text-left overflow-hidden`}
-                  style={{
-                    left: `${panel.x}%`,
-                    top: `${panel.y}%`,
-                    width: `${panel.width}%`,
-                    height: `${panel.height}%`,
-                    pointerEvents: activeTool === 'select' ? 'auto' : 'none',
-                    zIndex: 20,
-                  }}
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-700 bg-white/70 inline-block px-1">
-                    Panel {panel.order + 1}
-                  </p>
-                  {panel.prompt && (
-                    <p className="text-[11px] mt-1 line-clamp-3 text-gray-800 bg-white/60">
-                      {panel.prompt}
-                    </p>
-                  )}
-                  {panel.dialogue && (
-                    <p className="text-[10px] mt-2 italic text-gray-700 line-clamp-2 bg-white/70">
-                      “{panel.dialogue}”
-                    </p>
-                  )}
-                  {selectedPanelId === panel.id && activeTool === 'select' && (
-                    <div
-                      role="presentation"
-                      onPointerDown={(event) => {
-                        // Start panel resize
-                        handlePanelPointerDown(event, panel.id, 'resize');
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs text-gray-400">
+                      Fill
+                      <input
+                        type="color"
+                        value={sfxColor}
+                        onChange={(event) => {
+                          setSfxColor(event.target.value);
+                        }}
+                        className="mt-1 w-full h-8 rounded"
+                      />
+                    </label>
+                    <label className="text-xs text-gray-400">
+                      Outline
+                      <input
+                        type="color"
+                        value={sfxOutline}
+                        onChange={(event) => {
+                          setSfxOutline(event.target.value);
+                        }}
+                        className="mt-1 w-full h-8 rounded"
+                      />
+                    </label>
+                  </div>
+                  <label className="block text-xs text-gray-400">
+                    Outline width: {sfxOutlineWidth}
+                    <input
+                      type="range"
+                      min={0}
+                      max={12}
+                      value={sfxOutlineWidth}
+                      onChange={(event) => {
+                        setSfxOutlineWidth(Number(event.target.value));
                       }}
-                      className="absolute right-1 bottom-1 w-4 h-4 bg-primary/80 rounded-sm cursor-se-resize"
+                      className="w-full"
                     />
-                  )}
+                  </label>
+                  <label className="block text-xs text-gray-400">
+                    Rotation: {sfxRotation}°
+                    <input
+                      type="range"
+                      min={-45}
+                      max={45}
+                      value={sfxRotation}
+                      onChange={(event) => {
+                        setSfxRotation(Number(event.target.value));
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-400 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={sfxShadow}
+                      onChange={(event) => {
+                        setSfxShadow(event.target.checked);
+                      }}
+                    />
+                    Shadow
+                  </label>
+                  <p className="text-[10px] text-gray-500">
+                    Select SFX tool, then click canvas to stamp. Configurable text, font, color,
+                    outline, rotation, shadow.
+                  </p>
                 </div>
-              ))}
-              {!activePageId && (
-                <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm pointer-events-none">
-                  Create/select a page to start drawing your story
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <aside className="bg-brand-surface border border-white/10 rounded-xl p-4 space-y-4">
-          <div>
-            <p className="text-xs text-primary tracking-[0.2em] uppercase">Panel Editor</p>
-            <p className="text-xs text-gray-500 mt-1">Prompt, dialogue, and layout.</p>
-          </div>
-          {selectedPanel ? (
-            <>
-              <label className="block">
-                <span className="text-xs text-gray-400">Prompt / scene</span>
-                <textarea
-                  value={prompt}
-                  onChange={(event) => {
-                    // Update prompt
-                    setPrompt(event.target.value);
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm min-h-24"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs text-gray-400">Dialogue / bubble text</span>
-                <textarea
-                  value={dialogue}
-                  onChange={(event) => {
-                    // Update dialogue
-                    setDialogue(event.target.value);
-                  }}
-                  className="mt-1 w-full px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm min-h-20"
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs text-gray-400">
-                  X
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={panelX}
-                    onChange={(event) => {
-                      setPanelX(Number(event.target.value));
-                    }}
-                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
-                  />
-                </label>
-                <label className="text-xs text-gray-400">
-                  Y
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={panelY}
-                    onChange={(event) => {
-                      setPanelY(Number(event.target.value));
-                    }}
-                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
-                  />
-                </label>
-                <label className="text-xs text-gray-400">
-                  W
-                  <input
-                    type="number"
-                    min={5}
-                    max={100}
-                    value={panelW}
-                    onChange={(event) => {
-                      setPanelW(Number(event.target.value));
-                    }}
-                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
-                  />
-                </label>
-                <label className="text-xs text-gray-400">
-                  H
-                  <input
-                    type="number"
-                    min={5}
-                    max={100}
-                    value={panelH}
-                    onChange={(event) => {
-                      setPanelH(Number(event.target.value));
-                    }}
-                    className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
-                  />
-                </label>
               </div>
+            )}
+
+            {(activeTool === 'fx' || activeTool === 'speedline') && (
+              <div className="border-t border-white/10 pt-4">
+                <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">FX Studio</p>
+                <div className="space-y-2">
+                  <SelectField
+                    label="Effect"
+                    value={fxType}
+                    options={[
+                      { value: 'radial-burst', label: 'Radial burst' },
+                      { value: 'h-speed', label: 'Horizontal speed' },
+                      { value: 'v-speed', label: 'Vertical speed' },
+                      { value: 'diagonal', label: 'Diagonal action' },
+                      { value: 'halftone', label: 'Halftone' },
+                      { value: 'vignette', label: 'Vignette' },
+                      { value: 'impact', label: 'Impact flash' },
+                    ]}
+                    onChange={(value) => {
+                      // Update FX type
+                      setFxType(value as typeof fxType);
+                    }}
+                  />
+                  <label className="block text-xs text-gray-400">
+                    Intensity: {fxIntensity}
+                    <input
+                      type="range"
+                      min={6}
+                      max={60}
+                      value={fxIntensity}
+                      onChange={(event) => {
+                        setFxIntensity(Number(event.target.value));
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs text-gray-400">
+                      Color
+                      <input
+                        type="color"
+                        value={fxColor}
+                        onChange={(event) => {
+                          setFxColor(event.target.value);
+                        }}
+                        className="mt-1 w-full h-8 rounded"
+                      />
+                    </label>
+                    <label className="text-xs text-gray-400">
+                      Secondary
+                      <input
+                        type="color"
+                        value={fxSecondary}
+                        onChange={(event) => {
+                          setFxSecondary(event.target.value);
+                        }}
+                        className="mt-1 w-full h-8 rounded"
+                      />
+                    </label>
+                  </div>
+                  <label className="block text-xs text-gray-400">
+                    Line width: {fxWidth}px
+                    <input
+                      type="range"
+                      min={1}
+                      max={12}
+                      value={fxWidth}
+                      onChange={(event) => {
+                        // Update FX line width
+                        setFxWidth(Number(event.target.value));
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                  <label className="block text-xs text-gray-400">
+                    Opacity: {Math.round(fxOpacity * 100)}%
+                    <input
+                      type="range"
+                      min={5}
+                      max={100}
+                      value={Math.round(fxOpacity * 100)}
+                      onChange={(event) => {
+                        // Update FX opacity
+                        setFxOpacity(Number(event.target.value) / 100);
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                  <p className="text-[10px] text-gray-500">
+                    Select FX tool, then click canvas to apply background/action effects (burst,
+                    speed, halftone, vignette, impact). Use layers for non-destructive composition.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {activeTool === 'tone' && (
+              <div className="border-t border-white/10 pt-4">
+                <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tone Studio</p>
+                <div className="space-y-2">
+                  <label className="block text-xs text-gray-400">
+                    Dot gap: {toneGap}px
+                    <input
+                      type="range"
+                      min={3}
+                      max={16}
+                      value={toneGap}
+                      onChange={(event) => {
+                        // Update tone gap
+                        setToneGap(Number(event.target.value));
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                  <p className="text-[10px] text-gray-500">
+                    Drag on canvas to paint screentone dots. Size controls brush area; gap controls
+                    texture density.
+                  </p>
+                </div>
+              </div>
+            )}
+            <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">
+                AI Studio (adapters)
+              </p>
+              <div className="space-y-2">
+                <SelectField
+                  label="Provider"
+                  value={aiProvider}
+                  options={[
+                    { value: 'fal', label: 'Fal (image)' },
+                    { value: 'replicate', label: 'Replicate (image)' },
+                    { value: 'elevenlabs', label: 'ElevenLabs (tts/sfx)' },
+                  ]}
+                  onChange={(value) => {
+                    // Update AI provider
+                    setAiProvider(value as 'fal' | 'replicate' | 'elevenlabs');
+                  }}
+                />
+                <SelectField
+                  label="Kind"
+                  value={aiKind}
+                  options={[
+                    { value: 'image', label: 'Image' },
+                    { value: 'tts', label: 'TTS' },
+                    { value: 'sfx', label: 'Audio SFX' },
+                  ]}
+                  onChange={(value) => {
+                    // Update AI kind
+                    setAiKind(value as 'image' | 'tts' | 'sfx');
+                  }}
+                />
+                <textarea
+                  value={aiPrompt}
+                  onChange={(event) => {
+                    // Update AI prompt
+                    setAiPrompt(event.target.value);
+                  }}
+                  placeholder="Describe the image / voice / sound effect..."
+                  className="w-full min-h-20 px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Create AI job
+                    void handleCreateAiJob();
+                  }}
+                  disabled={!token || !aiPrompt.trim()}
+                  className="w-full px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm disabled:opacity-40"
+                >
+                  Run AI job
+                </button>
+                <p className="text-[10px] text-gray-500">
+                  Real adapter-backed jobs only. No fake outputs. If keys are missing, job returns
+                  not_configured.
+                </p>
+                <div className="space-y-2 max-h-56 overflow-auto">
+                  {aiJobs.slice(0, 5).map((job) => (
+                    <div
+                      key={job.id}
+                      className="rounded border border-white/10 p-2 text-[11px] text-gray-300 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span>
+                          {job.provider}/{job.kind}
+                        </span>
+                        <span className="text-gray-500">{job.status}</span>
+                      </div>
+                      {job.error && <p className="text-red-300">{job.error}</p>}
+                      {job.resultUrl && !aiAssetUrls[job.id] && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Load AI asset preview
+                            void handleLoadAiAsset(job.id, job.resultUrl as string);
+                          }}
+                          className="text-primary underline"
+                        >
+                          Load preview
+                        </button>
+                      )}
+                      {aiAssetUrls[job.id] && job.kind === 'image' && (
+                        <img
+                          src={aiAssetUrls[job.id]}
+                          alt="AI result"
+                          className="w-full rounded border border-white/10"
+                        />
+                      )}
+                      {aiAssetUrls[job.id] && job.kind !== 'image' && (
+                        <audio controls src={aiAssetUrls[job.id]} className="w-full" />
+                      )}
+                      {job.resultUrl && job.kind === 'image' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Apply AI image to active layer
+                            void handleApplyAiImage(job.resultUrl as string);
+                          }}
+                          className="text-secondary underline"
+                        >
+                          Apply to active layer
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Refresh AI job
+                          void refreshAiJob(token, job.id);
+                        }}
+                        className="text-gray-400 underline"
+                      >
+                        Refresh
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <section
+            className={`${mobilePanel === 'canvas' ? 'block' : 'hidden'} lg:block bg-brand-surface border border-white/10 rounded-xl p-4`}
+          >
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <p className="text-xs text-gray-500">Manga Canvas</p>
+                <h1 className="font-display text-xl font-bold">
+                  {activeProject?.title ?? 'Select or create a project'}
+                </h1>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-400">
+                <span>Zoom</span>
+                <input
+                  type="range"
+                  min={50}
+                  max={140}
+                  value={zoom}
+                  onChange={(event) => {
+                    // Update zoom
+                    setZoom(Number(event.target.value));
+                  }}
+                />
+                <span>{zoom}%</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 mb-4">
               <button
                 type="button"
                 onClick={() => {
-                  void handleSaveLayout();
+                  // Add panel
+                  void handleAddPanel();
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300"
+                disabled={!activePageId}
+                className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm disabled:opacity-40"
               >
-                Save layout
+                Add panel
               </button>
-              <div className="flex gap-2">
+              {PANEL_TEMPLATES.map((template) => (
                 <button
+                  key={template.label}
                   type="button"
                   onClick={() => {
-                    // Save panel
-                    void handleSavePanel();
+                    // Apply template
+                    void handleApplyTemplate(template);
                   }}
-                  className="flex-1 px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm"
+                  disabled={!activePageId}
+                  className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-gray-300 disabled:opacity-40"
                 >
-                  Save panel
+                  {template.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Delete panel
-                    void handleDeletePanel();
-                  }}
-                  className="px-3 py-2 rounded-lg bg-red-500/10 text-red-300 text-sm"
-                >
-                  Delete
-                </button>
+              ))}
+              <span className="text-xs text-gray-500 self-center ml-2">
+                Tool: <span className="text-white">{activeTool}</span>
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex gap-2 flex-wrap items-center">
+                <span className="text-xs text-gray-500">Layers:</span>
+                {(['sketch', 'tones', 'ink'] as const).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => {
+                      // Select layer
+                      setActiveLayer(name);
+                    }}
+                    className={`px-2 py-1 rounded border text-xs ${activeLayer === name ? 'border-primary text-primary bg-primary/10' : 'border-white/10 text-gray-400'}`}
+                  >
+                    {name}
+                  </button>
+                ))}
               </div>
-            </>
-          ) : (
-            <p className="text-sm text-gray-500">Select a panel on the canvas to edit it.</p>
-          )}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(['sketch', 'tones', 'ink'] as const).map((name) => (
+                  <div key={`cfg-${name}`} className="rounded border border-white/10 p-2 space-y-1">
+                    <label className="text-[10px] text-gray-400 flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={visibleLayers[name]}
+                        onChange={(event) => {
+                          // Toggle layer visibility
+                          setVisibleLayers((prev) => ({ ...prev, [name]: event.target.checked }));
+                        }}
+                      />
+                      {name}
+                    </label>
+                    <label className="block text-[10px] text-gray-500">
+                      {Math.round(layerOpacity[name] * 100)}%
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={Math.round(layerOpacity[name] * 100)}
+                        onChange={(event) => {
+                          // Update layer opacity
+                          setLayerOpacity((prev) => ({
+                            ...prev,
+                            [name]: Number(event.target.value) / 100,
+                          }));
+                        }}
+                        className="w-full"
+                      />
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-          <div className="border-t border-white/10 pt-4 space-y-2">
-            <p className="text-xs text-secondary tracking-[0.2em] uppercase">Studio Status</p>
-            <p className="text-xs text-gray-400">
-              Evolution signals: <span className="text-white">{signals.length}</span> (session +
-              {evolutionCount})
-            </p>
-            <p className="text-xs text-gray-400">
-              Provenance:{' '}
-              <span className="text-secondary">{activeProject?.provenanceStatus ?? 'local'}</span>
-            </p>
-            {activeProject?.contentHash && (
-              <p className="text-[10px] text-gray-600 break-all">{activeProject.contentHash}</p>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                // Hash provenance locally
-                void hashProvenance(token);
-              }}
-              disabled={!activeProjectId}
-              className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
-            >
-              Hash provenance (local)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                // Render PNG
-                handleRenderPng();
-              }}
-              disabled={!activeProjectId}
-              className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
-            >
-              Render PNG (page)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                // Export MVX
-                void handleExportMvx();
-              }}
-              disabled={!activeProjectId}
-              className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
-            >
-              Export .mvx (native)
-            </button>
-            <label className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center cursor-pointer">
-              Import .mvx
-              <input
-                type="file"
-                accept=".mvx,application/json"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) {
-                    // Import MVX
-                    void handleImportMvx(file);
-                  }
+            <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
+              <div
+                ref={pageRef}
+                className="relative bg-white rounded-sm shadow-2xl"
+                style={{ width: `${(720 * zoom) / 100}px`, height: `${(1020 * zoom) / 100}px` }}
+                onPointerMove={(event) => {
+                  // Drag panel
+                  handlePanelPointerMove(event);
                 }}
-              />
-            </label>
-            {activeProjectId && (
-              <Link
-                to={`/reader/${activeProjectId}`}
-                className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center"
+                onPointerUp={() => {
+                  // End panel drag
+                  void handlePanelPointerUp();
+                }}
               >
-                Open Reader / Preview
-              </Link>
-            )}
-          </div>
+                <canvas
+                  ref={sketchCanvasRef}
+                  width={720}
+                  height={1020}
+                  className="absolute inset-0 w-full h-full touch-none"
+                  style={{
+                    pointerEvents:
+                      activeTool !== 'select' && activeLayer === 'sketch' ? 'auto' : 'none',
+                    opacity: visibleLayers.sketch ? 1 : 0,
+                    zIndex: activeLayer === 'sketch' ? 10 : 1,
+                  }}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={() => {
+                    // Finish drawing
+                    handlePointerUp();
+                  }}
+                  onPointerLeave={() => {
+                    // Finish drawing
+                    handlePointerUp();
+                  }}
+                />
+                <canvas
+                  ref={tonesCanvasRef}
+                  width={720}
+                  height={1020}
+                  className="absolute inset-0 w-full h-full touch-none"
+                  style={{
+                    pointerEvents:
+                      activeTool !== 'select' && activeLayer === 'tones' ? 'auto' : 'none',
+                    opacity: visibleLayers.tones ? 1 : 0,
+                    zIndex: activeLayer === 'tones' ? 10 : 2,
+                  }}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={() => {
+                    // Finish drawing
+                    handlePointerUp();
+                  }}
+                  onPointerLeave={() => {
+                    // Finish drawing
+                    handlePointerUp();
+                  }}
+                />
+                <canvas
+                  ref={canvasRef}
+                  width={720}
+                  height={1020}
+                  className="absolute inset-0 w-full h-full touch-none"
+                  style={{
+                    pointerEvents:
+                      activeTool !== 'select' && activeLayer === 'ink' ? 'auto' : 'none',
+                    opacity: visibleLayers.ink ? 1 : 0,
+                    zIndex: activeLayer === 'ink' ? 10 : 3,
+                  }}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={() => {
+                    // Finish drawing
+                    handlePointerUp();
+                  }}
+                  onPointerLeave={() => {
+                    // Finish drawing
+                    handlePointerUp();
+                  }}
+                />
+                {panels.map((panel) => (
+                  <div
+                    key={panel.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      // Select panel
+                      setSelectedPanelId(panel.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        // Select panel
+                        setSelectedPanelId(panel.id);
+                      }
+                    }}
+                    onPointerDown={(event) => {
+                      // Start panel move
+                      handlePanelPointerDown(event, panel.id, 'move');
+                    }}
+                    onPointerMove={(event) => {
+                      // Drag panel
+                      handlePanelPointerMove(event);
+                    }}
+                    onPointerUp={() => {
+                      // End panel drag
+                      void handlePanelPointerUp();
+                    }}
+                    className={`absolute border-2 ${selectedPanelId === panel.id ? 'border-primary bg-primary/5' : 'border-black/80 bg-transparent'} rounded-sm p-2 text-left overflow-hidden`}
+                    style={{
+                      left: `${panel.x}%`,
+                      top: `${panel.y}%`,
+                      width: `${panel.width}%`,
+                      height: `${panel.height}%`,
+                      pointerEvents: activeTool === 'select' ? 'auto' : 'none',
+                      zIndex: 20,
+                    }}
+                  >
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-gray-700 bg-white/70 inline-block px-1">
+                      Panel {panel.order + 1}
+                    </p>
+                    {panel.prompt && (
+                      <p className="text-[11px] mt-1 line-clamp-3 text-gray-800 bg-white/60">
+                        {panel.prompt}
+                      </p>
+                    )}
+                    {panel.dialogue && (
+                      <p className="text-[10px] mt-2 italic text-gray-700 line-clamp-2 bg-white/70">
+                        “{panel.dialogue}”
+                      </p>
+                    )}
+                    {selectedPanelId === panel.id && activeTool === 'select' && (
+                      <div
+                        role="presentation"
+                        onPointerDown={(event) => {
+                          // Start panel resize
+                          handlePanelPointerDown(event, panel.id, 'resize');
+                        }}
+                        className="absolute right-1 bottom-1 w-4 h-4 bg-primary/80 rounded-sm cursor-se-resize"
+                      />
+                    )}
+                  </div>
+                ))}
+                {!activePageId && (
+                  <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm pointer-events-none">
+                    Create/select a page to start drawing your story
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
 
-          <div className="border-t border-white/10 pt-4">
-            <p className="text-xs text-gray-500">
-              Tools: pencil/brush/eraser, line/rect/ellipse stencils, bubble stamp, undo/redo, panel
-              templates, prompt/dialogue editing. AI/blockchain remain adapter-backed.
-            </p>
-          </div>
-        </aside>
+          <aside
+            className={`${mobilePanel === 'inspector' ? 'block' : 'hidden'} lg:block bg-brand-surface border border-white/10 rounded-xl p-4 space-y-4`}
+          >
+            <div>
+              <p className="text-xs text-primary tracking-[0.2em] uppercase">Panel Editor</p>
+              <p className="text-xs text-gray-500 mt-1">Prompt, dialogue, and layout.</p>
+            </div>
+            {selectedPanel ? (
+              <>
+                <label className="block">
+                  <span className="text-xs text-gray-400">Prompt / scene</span>
+                  <textarea
+                    value={prompt}
+                    onChange={(event) => {
+                      // Update prompt
+                      setPrompt(event.target.value);
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm min-h-24"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs text-gray-400">Dialogue / bubble text</span>
+                  <textarea
+                    value={dialogue}
+                    onChange={(event) => {
+                      // Update dialogue
+                      setDialogue(event.target.value);
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-lg bg-black/20 border border-white/10 text-sm min-h-20"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-gray-400">
+                    X
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={panelX}
+                      onChange={(event) => {
+                        setPanelX(Number(event.target.value));
+                      }}
+                      className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-400">
+                    Y
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={panelY}
+                      onChange={(event) => {
+                        setPanelY(Number(event.target.value));
+                      }}
+                      className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-400">
+                    W
+                    <input
+                      type="number"
+                      min={5}
+                      max={100}
+                      value={panelW}
+                      onChange={(event) => {
+                        setPanelW(Number(event.target.value));
+                      }}
+                      className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-400">
+                    H
+                    <input
+                      type="number"
+                      min={5}
+                      max={100}
+                      value={panelH}
+                      onChange={(event) => {
+                        setPanelH(Number(event.target.value));
+                      }}
+                      className="mt-1 w-full px-2 py-1 rounded bg-black/20 border border-white/10 text-sm"
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleSaveLayout();
+                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300"
+                >
+                  Save layout
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Save panel
+                      void handleSavePanel();
+                    }}
+                    className="flex-1 px-3 py-2 rounded-lg bg-primary/20 text-primary text-sm"
+                  >
+                    Save panel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Delete panel
+                      void handleDeletePanel();
+                    }}
+                    className="px-3 py-2 rounded-lg bg-red-500/10 text-red-300 text-sm"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500">Select a panel on the canvas to edit it.</p>
+            )}
+
+            <div className="border-t border-white/10 pt-4 space-y-2">
+              <p className="text-xs text-secondary tracking-[0.2em] uppercase">Studio Status</p>
+              <p className="text-xs text-gray-400">
+                Evolution signals: <span className="text-white">{signals.length}</span> (session +
+                {evolutionCount})
+              </p>
+              <p className="text-xs text-gray-400">
+                Provenance:{' '}
+                <span className="text-secondary">{activeProject?.provenanceStatus ?? 'local'}</span>
+              </p>
+              {activeProject?.contentHash && (
+                <p className="text-[10px] text-gray-600 break-all">{activeProject.contentHash}</p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  // Hash provenance locally
+                  void hashProvenance(token);
+                }}
+                disabled={!activeProjectId}
+                className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
+              >
+                Hash provenance (local)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  // Render PNG
+                  handleRenderPng();
+                }}
+                disabled={!activeProjectId}
+                className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
+              >
+                Render PNG (page)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  // Export MVX
+                  void handleExportMvx();
+                }}
+                disabled={!activeProjectId}
+                className="w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 disabled:opacity-40"
+              >
+                Export .mvx (native)
+              </button>
+              <label className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center cursor-pointer">
+                Import .mvx
+                <input
+                  type="file"
+                  accept=".mvx,application/json"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      // Import MVX
+                      void handleImportMvx(file);
+                    }
+                  }}
+                />
+              </label>
+              {activeProjectId && (
+                <Link
+                  to={`/reader/${activeProjectId}`}
+                  className="block w-full px-3 py-2 rounded-lg border border-white/10 text-xs text-gray-300 text-center"
+                >
+                  Open Reader / Preview
+                </Link>
+              )}
+            </div>
+
+            <div className="border-t border-white/10 pt-4">
+              <p className="text-xs text-gray-500">
+                Tools: pencil/brush/eraser, line/rect/ellipse stencils, bubble stamp, undo/redo,
+                panel templates, prompt/dialogue editing. AI/blockchain remain adapter-backed.
+              </p>
+            </div>
+          </aside>
+        </div>
       </div>
     </main>
   );
