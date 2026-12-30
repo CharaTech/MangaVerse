@@ -7,9 +7,9 @@ export interface AiJob {
   /** Job id. */
   id: string;
   /** Provider. */
-  provider: 'fal' | 'replicate' | 'elevenlabs';
+  provider: 'fal' | 'replicate' | 'elevenlabs' | 'comfyui';
   /** Kind. */
-  kind: 'image' | 'tts' | 'sfx';
+  kind: 'image' | 'tts' | 'sfx' | 'video';
   /** Prompt. */
   prompt: string;
   /** Status. */

@@ -183,8 +183,10 @@ export function StudioPage(): ReactElement {
   const [fxWidth, setFxWidth] = useState(2);
   const [toneGap, setToneGap] = useState(6);
   const [aiPrompt, setAiPrompt] = useState('');
-  const [aiProvider, setAiProvider] = useState<'fal' | 'replicate' | 'elevenlabs'>('fal');
-  const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx'>('image');
+  const [aiProvider, setAiProvider] = useState<'fal' | 'replicate' | 'elevenlabs' | 'comfyui'>(
+    'fal'
+  );
+  const [aiKind, setAiKind] = useState<'image' | 'tts' | 'sfx' | 'video'>('image');
   const [aiAssetUrls, setAiAssetUrls] = useState<Record<string, string>>({});
   const [mobilePanel, setMobilePanel] = useState<'tools' | 'canvas' | 'inspector'>('canvas');
 
@@ -1833,7 +1835,14 @@ export function StudioPage(): ReactElement {
                           className="w-full rounded border border-white/10"
                         />
                       )}
-                      {aiAssetUrls[job.id] && job.kind !== 'image' && (
+                      {aiAssetUrls[job.id] && job.kind === 'video' && (
+                        <video
+                          controls
+                          src={aiAssetUrls[job.id]}
+                          className="w-full rounded border border-white/10"
+                        />
+                      )}
+                      {aiAssetUrls[job.id] && job.kind !== 'image' && job.kind !== 'video' && (
                         <audio controls src={aiAssetUrls[job.id]} className="w-full" />
                       )}
                       {job.resultUrl && job.kind === 'image' && (

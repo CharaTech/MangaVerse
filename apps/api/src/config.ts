@@ -33,6 +33,10 @@ export interface ApiConfig {
   ipfsUploadUrl: string | null;
   /** IPFS auth token (optional). */
   ipfsAuthToken: string | null;
+  /** Managed ComfyUI/LTX endpoint (optional). */
+  comfyUiUrl: string | null;
+  /** Managed ComfyUI/LTX auth token (optional). */
+  comfyUiToken: string | null;
 }
 
 /**
@@ -71,6 +75,10 @@ export function loadConfig(): ApiConfig {
   const ipfsUploadUrl = process.env['IPFS_UPLOAD_URL'] ?? null;
   // Resolve optional IPFS auth token
   const ipfsAuthToken = process.env['IPFS_AUTH_TOKEN'] ?? null;
+  // Resolve optional ComfyUI/LTX endpoint
+  const comfyUiUrl = process.env['COMFYUI_URL'] ?? null;
+  // Resolve optional ComfyUI/LTX token
+  const comfyUiToken = process.env['COMFYUI_TOKEN'] ?? null;
 
   return {
     port,
@@ -88,5 +96,7 @@ export function loadConfig(): ApiConfig {
     cloudinaryUploadPreset,
     ipfsUploadUrl,
     ipfsAuthToken,
+    comfyUiUrl,
+    comfyUiToken,
   };
 }

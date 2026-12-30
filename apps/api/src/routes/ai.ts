@@ -64,8 +64,8 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
     // Validate payload
     const parsed = z
       .object({
-        provider: z.enum(['fal', 'replicate', 'elevenlabs']),
-        kind: z.enum(['image', 'tts', 'sfx']),
+        provider: z.enum(['fal', 'replicate', 'elevenlabs', 'comfyui']),
+        kind: z.enum(['image', 'tts', 'sfx', 'video']),
         prompt: z.string().min(1).max(2000),
         projectId: z.string().optional(),
         pageId: z.string().optional(),
@@ -99,6 +99,12 @@ export function createAiRouter(config: ApiConfig, jobs: AiJobStore): Router {
       parsed.data.kind !== 'image'
     ) {
       throw badRequest('Fal/Replicate currently support image generation only.');
+    }
+    if (parsed.data.provider === 'comfyui' && parsed.data.kind !== 'video') {
+      throw badRequest('ComfyUI/LTX currently supports video generation only.');
+    }
+    if (parsed.data.provider !== 'comfyui' && parsed.data.kind === 'video') {
+      throw badRequest('Video generation requires the comfyui provider.');
     }
     // Create queued job
     const job = jobs.create({

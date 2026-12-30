@@ -3,9 +3,9 @@ import type { ApiConfig } from '../config.js';
 /** AI generation request. */
 export interface AiGenerationRequest {
   /** Provider name. */
-  provider: 'fal' | 'replicate' | 'elevenlabs';
+  provider: 'fal' | 'replicate' | 'elevenlabs' | 'comfyui';
   /** Generation kind. */
-  kind: 'image' | 'tts' | 'sfx';
+  kind: 'image' | 'tts' | 'sfx' | 'video';
   /** Prompt text. */
   prompt: string;
 }
@@ -40,6 +40,9 @@ export async function runAiGeneration(
   }
   if (request.provider === 'replicate') {
     return runReplicateGeneration(config, request);
+  }
+  if (request.provider === 'comfyui') {
+    return runComfyGeneration(config, request);
   }
   return runElevenLabsGeneration(config, request);
 }
@@ -177,6 +180,54 @@ async function runReplicateGeneration(
     status: 'failed',
     error: `Replicate returned no output (status: ${replicatePayload.status ?? 'unknown'}).`,
   };
+}
+
+/**
+ * Runs ComfyUI/LTX generation.
+ *
+ * @param config - API config.
+ * @param request - Request.
+ * @returns Result.
+ */
+async function runComfyGeneration(
+  config: ApiConfig,
+  request: AiGenerationRequest
+): Promise<AiGenerationResult> {
+  if (!config.comfyUiUrl) {
+    return { status: 'not_configured', error: 'COMFYUI_URL is not configured.' };
+  }
+  if (request.kind !== 'video') {
+    return {
+      status: 'failed',
+      error: 'ComfyUI/LTX adapter currently supports video generation only.',
+    };
+  }
+  // Call managed ComfyUI/LTX endpoint
+  const response = await fetch(config.comfyUiUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(config.comfyUiToken ? { Authorization: `Bearer ${config.comfyUiToken}` } : {}),
+    },
+    body: JSON.stringify({ prompt: request.prompt, kind: request.kind }),
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) {
+    // Return provider error
+    const text = await response.text();
+    return { status: 'failed', error: `ComfyUI request failed: ${text.slice(0, 200)}` };
+  }
+  // Parse ComfyUI response
+  const payload = (await response.json()) as {
+    outputUrl?: string;
+    url?: string;
+    video_url?: string;
+  };
+  const outputUrl = payload.outputUrl ?? payload.url ?? payload.video_url;
+  if (outputUrl) {
+    return { status: 'completed', resultUrl: outputUrl };
+  }
+  return { status: 'failed', error: 'ComfyUI returned no video URL.' };
 }
 
 /**
