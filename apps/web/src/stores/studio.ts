@@ -4,7 +4,16 @@ import { create } from 'zustand';
  * Tools exposed by the studio tool rail.
  */
 export type StudioTool =
-  'select' | 'pencil' | 'brush' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'bubble' | 'panels';
+  | 'select'
+  | 'pencil'
+  | 'brush'
+  | 'eraser'
+  | 'line'
+  | 'rect'
+  | 'ellipse'
+  | 'bubble'
+  | 'tone'
+  | 'panels';
 
 /**
  * Shape of the studio workspace store.

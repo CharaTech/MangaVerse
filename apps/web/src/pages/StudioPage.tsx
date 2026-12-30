@@ -46,6 +46,7 @@ const TOOLS: Array<{ id: StudioTool; label: string }> = [
   { id: 'rect', label: 'Rect' },
   { id: 'ellipse', label: 'Ellipse' },
   { id: 'bubble', label: 'Bubble' },
+  { id: 'tone', label: 'Tone' },
 ];
 
 /**
