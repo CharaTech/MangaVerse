@@ -57,7 +57,7 @@ export function SelectField(props: SelectFieldProps): ReactElement {
   }, []);
 
   return (
-    <div ref={rootRef} className="block text-xs text-gray-600 dark:text-gray-400 relative">
+    <div ref={rootRef} className="block text-xs relative" style={{ color: 'var(--text-muted)' }}>
       <span className="block mb-1">{label}</span>
       <button
         type="button"
@@ -65,13 +65,21 @@ export function SelectField(props: SelectFieldProps): ReactElement {
           // Toggle dropdown
           setOpen((prev) => !prev);
         }}
-        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#16162a] border border-gray-200 dark:border-white/10 text-sm text-gray-900 dark:text-gray-100 flex items-center justify-between gap-2 hover:border-primary/40 shadow-sm"
+        className="w-full px-3 py-2 rounded-lg border text-sm flex items-center justify-between gap-2 hover:border-primary/40 shadow-sm"
+        style={{
+          background: 'var(--input-bg)',
+          borderColor: 'var(--input-border)',
+          color: 'var(--text-base)',
+        }}
       >
         <span className="truncate">{selected?.label ?? 'Select'}</span>
-        <span className="text-gray-400 dark:text-gray-500">{open ? '▴' : '▾'}</span>
+        <span style={{ color: 'var(--text-faint)' }}>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
-        <div className="absolute z-50 mt-1 w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#16162a] shadow-xl overflow-hidden">
+        <div
+          className="absolute z-50 mt-1 w-full rounded-lg border shadow-xl overflow-hidden"
+          style={{ background: 'var(--bg-page-2)', borderColor: 'var(--input-border)' }}
+        >
           {options.map((option) => {
             const active = option.value === value;
             return (
@@ -84,7 +92,11 @@ export function SelectField(props: SelectFieldProps): ReactElement {
                   // Close dropdown
                   setOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 text-sm ${active ? 'bg-primary/10 text-primary dark:bg-primary/15' : 'text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5'}`}
+                className="w-full text-left px-3 py-2 text-sm hover:bg-primary/10"
+                style={{
+                  color: active ? 'var(--color-primary)' : 'var(--text-base)',
+                  background: active ? 'rgba(108,92,231,0.12)' : 'transparent',
+                }}
               >
                 {option.label}
               </button>
@@ -122,7 +134,7 @@ interface RangeFieldProps {
 export function RangeField(props: RangeFieldProps): ReactElement {
   const { label, value, min, max, onChange } = props;
   return (
-    <label className="block text-xs text-gray-400">
+    <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>
       {label}
       <input
         type="range"

@@ -378,6 +378,41 @@ export function StudioPage(): ReactElement {
   };
 
   /**
+   * Clears all artwork layers on the current page.
+   */
+  const handleResetArtwork = (): void => {
+    const layers = [
+      { canvas: sketchCanvasRef.current, name: 'sketch' as const },
+      { canvas: canvasRef.current, name: 'ink' as const },
+      { canvas: tonesCanvasRef.current, name: 'tones' as const },
+    ];
+    for (const layer of layers) {
+      const context = layer.canvas?.getContext('2d');
+      if (!layer.canvas || !context) {
+        continue;
+      }
+      // Clear layer canvas
+      context.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+      if (layer.name === 'ink') {
+        // Refill ink background
+        context.fillStyle = '#ffffff';
+        // Fill ink background
+        context.fillRect(0, 0, layer.canvas.width, layer.canvas.height);
+      }
+    }
+    // Reset history
+    setUndoStack([]);
+    // Reset redo
+    setRedoStack([]);
+    // Persist cleared drawing
+    void saveDrawing(token, serializeDrawing());
+    // Record evolution
+    recordEvolution();
+    // Persist signal
+    void recordSignal(token, { kind: 'draw', note: 'Reset page artwork' });
+  };
+
+  /**
    * Handles redo.
    */
   const handleRedo = (): void => {
@@ -1343,6 +1378,16 @@ export function StudioPage(): ReactElement {
                   Redo
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  // Reset artwork
+                  handleResetArtwork();
+                }}
+                className="mt-2 w-full px-2 py-2 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10"
+              >
+                Reset page artwork
+              </button>
             </div>
           </div>
 
