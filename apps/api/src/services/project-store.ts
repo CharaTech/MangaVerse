@@ -43,6 +43,44 @@ export interface EvolutionSignalRecord {
   createdAt: string;
 }
 
+/** A manga page within a project. */
+export interface PageRecord {
+  /** Stable unique identifier. */
+  id: string;
+  /** Project id this page belongs to. */
+  projectId: string;
+  /** Zero-based page index. */
+  pageIndex: number;
+  /** Page title. */
+  title: string;
+  /** ISO creation timestamp. */
+  createdAt: string;
+}
+
+/** A panel within a page. */
+export interface PanelRecord {
+  /** Stable unique identifier. */
+  id: string;
+  /** Page id this panel belongs to. */
+  pageId: string;
+  /** Panel ordering within the page. */
+  order: number;
+  /** X position (0-100 percentage space). */
+  x: number;
+  /** Y position (0-100 percentage space). */
+  y: number;
+  /** Width (0-100 percentage space). */
+  width: number;
+  /** Height (0-100 percentage space). */
+  height: number;
+  /** Prompt/notes for this panel. */
+  prompt: string;
+  /** Dialogue text for this panel. */
+  dialogue: string;
+  /** ISO creation timestamp. */
+  createdAt: string;
+}
+
 /**
  * In-memory project store for the P0 studio foundation.
  * Replace with a Prisma/Postgres repository when persistence lands.
@@ -53,6 +91,12 @@ export class InMemoryProjectStore {
 
   /** Evolution signals indexed by project id. */
   private readonly signalsByProjectId = new Map<string, EvolutionSignalRecord[]>();
+
+  /** Pages indexed by project id. */
+  private readonly pagesByProjectId = new Map<string, PageRecord[]>();
+
+  /** Panels indexed by page id. */
+  private readonly panelsByPageId = new Map<string, PanelRecord[]>();
 
   /**
    * Creates a new project for an owner.
@@ -196,5 +240,199 @@ export class InMemoryProjectStore {
     // Persist the updated project record
     this.projectsById.set(project.id, project);
     return project;
+  }
+
+  /**
+   * Creates a page in a project.
+   *
+   * @param input - Page fields.
+   * @param input.projectId - Project id.
+   * @param input.title - Page title.
+   * @returns The created page, or null if project missing.
+   */
+  createPage(input: { projectId: string; title: string }): PageRecord | null {
+    // Resolve the target project
+    const project = this.projectsById.get(input.projectId);
+    if (!project) {
+      return null;
+    }
+    // Build the page record
+    const pages = this.pagesByProjectId.get(input.projectId) ?? [];
+    const page: PageRecord = {
+      id: randomUUID(),
+      projectId: input.projectId,
+      pageIndex: pages.length,
+      title: input.title.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    // Store the page
+    pages.push(page);
+    // Index pages by project
+    this.pagesByProjectId.set(input.projectId, pages);
+    // Initialize panel list for the page
+    this.panelsByPageId.set(page.id, []);
+    return page;
+  }
+
+  /**
+   * Lists pages for a project.
+   *
+   * @param projectId - Project id.
+   * @returns The pages.
+   */
+  listPages(projectId: string): PageRecord[] {
+    // Return pages in index order
+    const pages = this.pagesByProjectId.get(projectId) ?? [];
+    return [...pages].sort((left, right) => left.pageIndex - right.pageIndex);
+  }
+
+  /**
+   * Finds a page by id.
+   *
+   * @param pageId - Page id.
+   * @returns The page or null.
+   */
+  findPageById(pageId: string): PageRecord | null {
+    // Scan pages across projects
+    for (const pages of this.pagesByProjectId.values()) {
+      const page = pages.find((candidate) => candidate.id === pageId);
+      if (page) {
+        return page;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Creates a panel on a page.
+   *
+   * @param input - Panel fields.
+   * @param input.pageId - Page id.
+   * @param input.prompt - Panel prompt.
+   * @param input.dialogue - Panel dialogue.
+   * @param input.x
+   * @param input.y
+   * @param input.width
+   * @param input.height
+   * @returns The created panel, or null.
+   */
+  createPanel(input: {
+    pageId: string;
+    prompt: string;
+    dialogue?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+  }): PanelRecord | null {
+    // Resolve the page by scanning projects
+    const page = this.findPageById(input.pageId);
+    if (!page) {
+      return null;
+    }
+    // Build the panel record with a default layout slot
+    const panels = this.panelsByPageId.get(input.pageId) ?? [];
+    const order = panels.length;
+    const panel: PanelRecord = {
+      id: randomUUID(),
+      pageId: input.pageId,
+      order,
+      x: input.x ?? (order % 2) * 50,
+      y: input.y ?? Math.floor(order / 2) * 50,
+      width: input.width ?? 50,
+      height: input.height ?? 50,
+      prompt: input.prompt.trim(),
+      dialogue: (input.dialogue ?? '').trim(),
+      createdAt: new Date().toISOString(),
+    };
+    // Store the panel
+    panels.push(panel);
+    // Index panels by page
+    this.panelsByPageId.set(input.pageId, panels);
+    return panel;
+  }
+
+  /**
+   * Updates a panel.
+   *
+   * @param panelId - Panel id.
+   * @param input - Fields to update.
+   * @param input.prompt - Prompt text.
+   * @param input.dialogue - Dialogue text.
+   * @param input.x - X position.
+   * @param input.y - Y position.
+   * @param input.width - Width.
+   * @param input.height - Height.
+   * @returns The updated panel or null.
+   */
+  updatePanel(
+    panelId: string,
+    input: {
+      prompt?: string;
+      dialogue?: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }
+  ): PanelRecord | null {
+    // Find the panel across pages
+    for (const [pageId, panels] of this.panelsByPageId.entries()) {
+      const index = panels.findIndex((candidate) => candidate.id === panelId);
+      if (index >= 0) {
+        const current = panels[index];
+        if (!current) {
+          return null;
+        }
+        // Merge updates into the panel
+        const updated: PanelRecord = {
+          ...current,
+          prompt: input.prompt !== undefined ? input.prompt.trim() : current.prompt,
+          dialogue: input.dialogue !== undefined ? input.dialogue.trim() : current.dialogue,
+          x: input.x ?? current.x,
+          y: input.y ?? current.y,
+          width: input.width ?? current.width,
+          height: input.height ?? current.height,
+        };
+        panels[index] = updated;
+        // Persist updated panel list
+        this.panelsByPageId.set(pageId, panels);
+        return updated;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Deletes a panel.
+   *
+   * @param panelId - Panel id.
+   * @returns True when deleted.
+   */
+  deletePanel(panelId: string): boolean {
+    // Find and remove the panel
+    for (const [pageId, panels] of this.panelsByPageId.entries()) {
+      const index = panels.findIndex((candidate) => candidate.id === panelId);
+      if (index >= 0) {
+        // Remove the panel from the list
+        panels.splice(index, 1);
+        // Persist remaining panels
+        this.panelsByPageId.set(pageId, panels);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Lists panels for a page.
+   *
+   * @param pageId - Page id.
+   * @returns The panels.
+   */
+  listPanels(pageId: string): PanelRecord[] {
+    // Return panels in order
+    const panels = this.panelsByPageId.get(pageId) ?? [];
+    return [...panels].sort((left, right) => left.order - right.order);
   }
 }

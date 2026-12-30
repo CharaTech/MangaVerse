@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { EvolutionSignalRecord, ProjectRecord } from './project-store.js';
+import type {
+  EvolutionSignalRecord,
+  PageRecord,
+  PanelRecord,
+  ProjectRecord,
+} from './project-store.js';
 
 /** Project row shape from SQLite. */
 interface ProjectRow {
@@ -25,6 +30,66 @@ interface SignalRow {
   kind: string;
   note: string;
   created_at: string;
+}
+
+/** Page row shape from SQLite. */
+interface PageRow {
+  id: string;
+  project_id: string;
+  page_index: number;
+  title: string;
+  created_at: string;
+}
+
+/** Panel row shape from SQLite. */
+interface PanelRow {
+  id: string;
+  page_id: string;
+  panel_order: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  prompt: string;
+  dialogue: string;
+  created_at: string;
+}
+
+/**
+ * Maps a page row to a record.
+ *
+ * @param row - Database row.
+ * @returns The page record.
+ */
+function mapPage(row: PageRow): PageRecord {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    pageIndex: Number(row.page_index),
+    title: row.title,
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * Maps a panel row to a record.
+ *
+ * @param row - Database row.
+ * @returns The panel record.
+ */
+function mapPanel(row: PanelRow): PanelRecord {
+  return {
+    id: row.id,
+    pageId: row.page_id,
+    order: Number(row.panel_order),
+    x: Number(row.x),
+    y: Number(row.y),
+    width: Number(row.width),
+    height: Number(row.height),
+    prompt: row.prompt,
+    dialogue: row.dialogue ?? '',
+    createdAt: row.created_at,
+  };
 }
 
 /**
@@ -262,5 +327,223 @@ export class SqliteProjectStore {
         projectId
       );
     return this.findById(projectId);
+  }
+
+  /**
+   * Creates a page in a project.
+   *
+   * @param input - Page fields.
+   * @param input.projectId - Project id.
+   * @param input.title - Page title.
+   * @returns The created page or null.
+   */
+  createPage(input: { projectId: string; title: string }): PageRecord | null {
+    // Resolve the target project
+    const project = this.findById(input.projectId);
+    if (!project) {
+      return null;
+    }
+    // Compute page index
+    const countRow = this.database
+      .prepare('SELECT COUNT(*) as count FROM pages WHERE project_id = ?')
+      .get(input.projectId) as { count: number };
+    const page: PageRecord = {
+      id: randomUUID(),
+      projectId: input.projectId,
+      pageIndex: Number(countRow.count ?? 0),
+      title: input.title.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    // Insert the page row
+    this.database
+      .prepare(
+        'INSERT INTO pages (id, project_id, page_index, title, created_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(page.id, page.projectId, page.pageIndex, page.title, page.createdAt);
+    return page;
+  }
+
+  /**
+   * Lists pages for a project.
+   *
+   * @param projectId - Project id.
+   * @returns The pages.
+   */
+  listPages(projectId: string): PageRecord[] {
+    // Query pages ordered by index
+    const rows = this.database
+      .prepare(
+        'SELECT id, project_id, page_index, title, created_at FROM pages WHERE project_id = ? ORDER BY page_index ASC'
+      )
+      .all(projectId) as unknown as PageRow[];
+    return rows.map(mapPage);
+  }
+
+  /**
+   * Finds a page by id.
+   *
+   * @param pageId - Page id.
+   * @returns The page or null.
+   */
+  findPageById(pageId: string): PageRecord | null {
+    // Query the page row
+    const row = this.database
+      .prepare('SELECT id, project_id, page_index, title, created_at FROM pages WHERE id = ?')
+      .get(pageId) as unknown as PageRow | undefined;
+    return row ? mapPage(row) : null;
+  }
+
+  /**
+   * Creates a panel on a page.
+   *
+   * @param input - Panel fields.
+   * @param input.pageId - Page id.
+   * @param input.prompt - Prompt.
+   * @param input.dialogue - Dialogue.
+   * @param input.x
+   * @param input.y
+   * @param input.width
+   * @param input.height
+   * @returns The created panel or null.
+   */
+  createPanel(input: {
+    pageId: string;
+    prompt: string;
+    dialogue?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+  }): PanelRecord | null {
+    // Resolve the page
+    const page = this.findPageById(input.pageId);
+    if (!page) {
+      return null;
+    }
+    // Compute panel order
+    const countRow = this.database
+      .prepare('SELECT COUNT(*) as count FROM panels WHERE page_id = ?')
+      .get(input.pageId) as { count: number };
+    // Perform action
+    const order = Number(countRow.count ?? 0);
+    const panel: PanelRecord = {
+      id: randomUUID(),
+      pageId: input.pageId,
+      order,
+      x: input.x ?? (order % 2) * 50,
+      y: input.y ?? Math.floor(order / 2) * 50,
+      width: input.width ?? 50,
+      height: input.height ?? 50,
+      prompt: input.prompt.trim(),
+      dialogue: (input.dialogue ?? '').trim(),
+      createdAt: new Date().toISOString(),
+    };
+    // Insert the panel row
+    this.database
+      .prepare(
+        'INSERT INTO panels (id, page_id, panel_order, x, y, width, height, prompt, dialogue, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .run(
+        panel.id,
+        panel.pageId,
+        panel.order,
+        panel.x,
+        panel.y,
+        panel.width,
+        panel.height,
+        panel.prompt,
+        panel.dialogue,
+        panel.createdAt
+      );
+    return panel;
+  }
+
+  /**
+   * Updates a panel.
+   *
+   * @param panelId - Panel id.
+   * @param input - Fields to update.
+   * @param input.prompt - Prompt.
+   * @param input.dialogue - Dialogue.
+   * @param input.x - X.
+   * @param input.y - Y.
+   * @param input.width - Width.
+   * @param input.height - Height.
+   * @returns Updated panel or null.
+   */
+  updatePanel(
+    panelId: string,
+    input: {
+      prompt?: string;
+      dialogue?: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }
+  ): PanelRecord | null {
+    // Resolve existing panel
+    const row = this.database
+      .prepare(
+        'SELECT id, page_id, panel_order, x, y, width, height, prompt, dialogue, created_at FROM panels WHERE id = ?'
+      )
+      .get(panelId) as unknown as PanelRow | undefined;
+    if (!row) {
+      return null;
+    }
+    // Perform action
+    const current = mapPanel(row);
+    const updated: PanelRecord = {
+      ...current,
+      prompt: input.prompt !== undefined ? input.prompt.trim() : current.prompt,
+      dialogue: input.dialogue !== undefined ? input.dialogue.trim() : current.dialogue,
+      x: input.x ?? current.x,
+      y: input.y ?? current.y,
+      width: input.width ?? current.width,
+      height: input.height ?? current.height,
+    };
+    // Persist panel updates
+    this.database
+      .prepare(
+        'UPDATE panels SET prompt = ?, dialogue = ?, x = ?, y = ?, width = ?, height = ? WHERE id = ?'
+      )
+      .run(
+        updated.prompt,
+        updated.dialogue,
+        updated.x,
+        updated.y,
+        updated.width,
+        updated.height,
+        panelId
+      );
+    return updated;
+  }
+
+  /**
+   * Deletes a panel.
+   *
+   * @param panelId - Panel id.
+   * @returns True when deleted.
+   */
+  deletePanel(panelId: string): boolean {
+    // Delete the panel row
+    const runResult = this.database.prepare('DELETE FROM panels WHERE id = ?').run(panelId);
+    return Number(runResult.changes) > 0;
+  }
+
+  /**
+   * Lists panels for a page.
+   *
+   * @param pageId - Page id.
+   * @returns The panels.
+   */
+  listPanels(pageId: string): PanelRecord[] {
+    // Query panels ordered by panel_order
+    const rows = this.database
+      .prepare(
+        'SELECT id, page_id, panel_order, x, y, width, height, prompt, dialogue, created_at FROM panels WHERE page_id = ? ORDER BY panel_order ASC'
+      )
+      .all(pageId) as unknown as PanelRow[];
+    return rows.map(mapPanel);
   }
 }

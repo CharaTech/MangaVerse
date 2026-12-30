@@ -49,6 +49,34 @@ export function openDatabase(filename: string): DatabaseSync {
       created_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id)
     );
+    CREATE TABLE IF NOT EXISTS pages (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      page_index INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    );
+    CREATE TABLE IF NOT EXISTS panels (
+      id TEXT PRIMARY KEY,
+      page_id TEXT NOT NULL,
+      panel_order INTEGER NOT NULL,
+      x REAL NOT NULL,
+      y REAL NOT NULL,
+      width REAL NOT NULL,
+      height REAL NOT NULL,
+      prompt TEXT NOT NULL DEFAULT '',
+      dialogue TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (page_id) REFERENCES pages(id)
+    );
   `);
+  // Add dialogue column for existing databases
+  try {
+    // Migrate existing panel tables to include dialogue
+    database.exec("ALTER TABLE panels ADD COLUMN dialogue TEXT NOT NULL DEFAULT ''");
+  } catch {
+    // Column already exists
+  }
   return database;
 }

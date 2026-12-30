@@ -97,6 +97,93 @@ export interface ProjectStore {
    */
   listSignals: (projectId: string) => EvolutionSignalRecord[];
   /**
+   * Creates a page.
+   *
+   * @param input - Page fields.
+   * @param input.projectId - Project id.
+   * @param input.title - Page title.
+   * @returns The created page or null.
+   */
+  createPage: (input: {
+    projectId: string;
+    title: string;
+  }) => import('./services/project-store.js').PageRecord | null;
+  /**
+   * Lists pages for a project.
+   *
+   * @param projectId - Project id.
+   * @returns Pages.
+   */
+  listPages: (projectId: string) => import('./services/project-store.js').PageRecord[];
+  /**
+   * Finds a page by id.
+   *
+   * @param pageId - Page id.
+   * @returns The page or null.
+   */
+  findPageById: (pageId: string) => import('./services/project-store.js').PageRecord | null;
+  /**
+   * Creates a panel.
+   *
+   * @param input - Panel fields.
+   * @param input.pageId - Page id.
+   * @param input.prompt - Prompt.
+   * @param input.dialogue - Dialogue.
+   * @param input.x - X position.
+   * @param input.y - Y position.
+   * @param input.width - Width.
+   * @param input.height - Height.
+   * @returns The created panel or null.
+   */
+  createPanel: (input: {
+    pageId: string;
+    prompt: string;
+    dialogue?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+  }) => import('./services/project-store.js').PanelRecord | null;
+  /**
+   * Updates a panel.
+   *
+   * @param panelId - Panel id.
+   * @param input - Fields to update.
+   * @param input.prompt - Prompt.
+   * @param input.dialogue - Dialogue.
+   * @param input.x - X position.
+   * @param input.y - Y position.
+   * @param input.width - Width.
+   * @param input.height - Height.
+   * @returns Updated panel or null.
+   */
+  updatePanel: (
+    panelId: string,
+    input: {
+      prompt?: string;
+      dialogue?: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }
+  ) => import('./services/project-store.js').PanelRecord | null;
+  /**
+   * Deletes a panel.
+   *
+   * @param panelId - Panel id.
+   * @returns True when deleted.
+   */
+  deletePanel: (panelId: string) => boolean;
+  /**
+   * Lists panels for a page.
+   *
+   * @param pageId - Page id.
+   * @returns Panels.
+   */
+  listPanels: (pageId: string) => import('./services/project-store.js').PanelRecord[];
+
+  /**
    * Updates a project's provenance metadata.
    *
    * @param projectId - Project id.

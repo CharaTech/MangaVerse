@@ -113,6 +113,230 @@ export function createProjectsRouter(config: ApiConfig, projects: ProjectStore):
     response.status(201).json({ signal });
   });
 
+  // List pages for a project
+  router.get('/:projectId/pages', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Resolve and authorize the project
+    const projectId = String(request.params['projectId'] ?? '');
+    // Perform action
+    const project = projects.findById(projectId);
+    if (!project || project.ownerId !== ownerId) {
+      throw badRequest('Project not found.');
+    }
+    // Return pages
+    const pages = projects.listPages(project.id);
+    // Handle request action
+    response.json({ pages });
+  });
+
+  // Create a page in a project
+  router.post('/:projectId/pages', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Validate payload
+    const parsed = z.object({ title: z.string().min(1).max(120) }).safeParse(request.body);
+    if (!parsed.success) {
+      throw badRequest(parsed.error.issues[0]?.message ?? 'Invalid page payload.');
+    }
+    // Resolve and authorize the project
+    const projectId = String(request.params['projectId'] ?? '');
+    // Perform action
+    const project = projects.findById(projectId);
+    if (!project || project.ownerId !== ownerId) {
+      throw badRequest('Project not found.');
+    }
+    // Create the page
+    const page = projects.createPage({ projectId: project.id, title: parsed.data.title });
+    // Record evolution signal
+    projects.addSignal({
+      projectId: project.id,
+      kind: 'page',
+      note: `Created page: ${parsed.data.title}`,
+    });
+    // Return the created page
+    response.status(201).json({ page });
+  });
+
+  // Get a page with panels
+  router.get('/:projectId/pages/:pageId', (request: AuthenticatedRequest, response: Response) => {
+    const ownerId = request.auth?.sub;
+    if (!ownerId) {
+      throw unauthorized('Missing authenticated identity.');
+    }
+    // Resolve and authorize the project
+    const projectId = String(request.params['projectId'] ?? '');
+    // Perform action
+    const project = projects.findById(projectId);
+    if (!project || project.ownerId !== ownerId) {
+      throw badRequest('Project not found.');
+    }
+    // Resolve the page
+    const pageId = String(request.params['pageId'] ?? '');
+    // Perform action
+    const page = projects.findPageById(pageId);
+    if (!page || page.projectId !== project.id) {
+      throw badRequest('Page not found.');
+    }
+    // Return page and panels
+    const panels = projects.listPanels(page.id);
+    // Handle request action
+    response.json({ page, panels });
+  });
+
+  // Create a panel on a page
+  router.post(
+    '/:projectId/pages/:pageId/panels',
+    (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Validate payload
+      const parsed = z
+        .object({
+          prompt: z.string().min(0).max(500).default(''),
+          dialogue: z.string().min(0).max(500).default(''),
+          x: z.number().min(0).max(100).optional(),
+          y: z.number().min(0).max(100).optional(),
+          width: z.number().min(1).max(100).optional(),
+          height: z.number().min(1).max(100).optional(),
+        })
+        .safeParse(request.body);
+      if (!parsed.success) {
+        throw badRequest(parsed.error.issues[0]?.message ?? 'Invalid panel payload.');
+      }
+      // Resolve and authorize the project/page
+      const projectId = String(request.params['projectId'] ?? '');
+      // Perform action
+      const project = projects.findById(projectId);
+      if (!project || project.ownerId !== ownerId) {
+        throw badRequest('Project not found.');
+      }
+      // Perform action
+      const pageId = String(request.params['pageId'] ?? '');
+      // Perform action
+      const page = projects.findPageById(pageId);
+      if (!page || page.projectId !== project.id) {
+        throw badRequest('Page not found.');
+      }
+      // Create the panel
+      const panel = projects.createPanel({
+        pageId: page.id,
+        prompt: parsed.data.prompt,
+        dialogue: parsed.data.dialogue,
+        ...(parsed.data.x !== undefined ? { x: parsed.data.x } : {}),
+        ...(parsed.data.y !== undefined ? { y: parsed.data.y } : {}),
+        ...(parsed.data.width !== undefined ? { width: parsed.data.width } : {}),
+        ...(parsed.data.height !== undefined ? { height: parsed.data.height } : {}),
+      });
+      // Record evolution signal
+      projects.addSignal({ projectId: project.id, kind: 'panel', note: 'Added panel' });
+      // Return the created panel
+      response.status(201).json({ panel });
+    }
+  );
+
+  // Update a panel
+  router.patch(
+    '/:projectId/pages/:pageId/panels/:panelId',
+    (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Validate payload
+      const parsed = z
+        .object({
+          prompt: z.string().min(0).max(500).optional(),
+          dialogue: z.string().min(0).max(500).optional(),
+          x: z.number().min(0).max(100).optional(),
+          y: z.number().min(0).max(100).optional(),
+          width: z.number().min(1).max(100).optional(),
+          height: z.number().min(1).max(100).optional(),
+        })
+        .safeParse(request.body);
+      if (!parsed.success) {
+        throw badRequest(parsed.error.issues[0]?.message ?? 'Invalid panel payload.');
+      }
+      // Resolve and authorize the project/page
+      const projectId = String(request.params['projectId'] ?? '');
+      // Perform action
+      const project = projects.findById(projectId);
+      if (!project || project.ownerId !== ownerId) {
+        throw badRequest('Project not found.');
+      }
+      // Perform action
+      const pageId = String(request.params['pageId'] ?? '');
+      // Perform action
+      const page = projects.findPageById(pageId);
+      if (!page || page.projectId !== project.id) {
+        throw badRequest('Page not found.');
+      }
+      // Update the panel
+      const panelId = String(request.params['panelId'] ?? '');
+      // Handle request action
+      const panel = projects.updatePanel(panelId, {
+        ...(parsed.data.prompt !== undefined ? { prompt: parsed.data.prompt } : {}),
+        ...(parsed.data.dialogue !== undefined ? { dialogue: parsed.data.dialogue } : {}),
+        ...(parsed.data.x !== undefined ? { x: parsed.data.x } : {}),
+        ...(parsed.data.y !== undefined ? { y: parsed.data.y } : {}),
+        ...(parsed.data.width !== undefined ? { width: parsed.data.width } : {}),
+        ...(parsed.data.height !== undefined ? { height: parsed.data.height } : {}),
+      });
+      if (!panel || panel.pageId !== page.id) {
+        throw badRequest('Panel not found.');
+      }
+      // Record evolution signal
+      projects.addSignal({ projectId: project.id, kind: 'panel', note: 'Updated panel' });
+      // Return the updated panel
+      response.json({ panel });
+    }
+  );
+
+  // Delete a panel
+  router.delete(
+    '/:projectId/pages/:pageId/panels/:panelId',
+    (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Resolve and authorize the project/page
+      const projectId = String(request.params['projectId'] ?? '');
+      // Perform action
+      const project = projects.findById(projectId);
+      if (!project || project.ownerId !== ownerId) {
+        throw badRequest('Project not found.');
+      }
+      // Perform action
+      const pageId = String(request.params['pageId'] ?? '');
+      // Perform action
+      const page = projects.findPageById(pageId);
+      if (!page || page.projectId !== project.id) {
+        throw badRequest('Page not found.');
+      }
+      // Delete the panel
+      const panelId = String(request.params['panelId'] ?? '');
+      // Handle request action
+      const panels = projects.listPanels(page.id);
+      const exists = panels.some((candidate) => candidate.id === panelId);
+      if (!exists) {
+        throw badRequest('Panel not found.');
+      }
+      // Remove the panel
+      projects.deletePanel(panelId);
+      // Record evolution signal
+      projects.addSignal({ projectId: project.id, kind: 'panel', note: 'Deleted panel' });
+      // Return deletion result
+      response.json({ deleted: true });
+    }
+  );
+
   // Compute local provenance hash for a project (no chain write)
   router.post(
     '/:projectId/provenance/hash',

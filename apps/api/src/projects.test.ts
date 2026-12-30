@@ -103,4 +103,53 @@ describe('project routes', () => {
     expect(hashed.body.project.provenanceStatus).toBe('hashed');
     expect(hashed.body.project.contentHash).toMatch(/^[a-f0-9]{64}$/);
   });
+
+  it('creates pages and panels for a project', async () => {
+    const { app, auth } = await makeAuthed();
+    // Create a project
+    const created = await request(app)
+      .post('/api/v1.0/projects')
+      .set('Authorization', auth)
+      .send({ title: 'Manga One', premise: 'p', style: 'ink' });
+    const projectId = created.body.project.id as string;
+
+    // Create a page
+    const pageRes = await request(app)
+      .post(`/api/v1.0/projects/${projectId}/pages`)
+      .set('Authorization', auth)
+      .send({ title: 'Page 1' });
+    expect(pageRes.status).toBe(201);
+    const pageId = pageRes.body.page.id as string;
+
+    // Create a panel
+    const panelRes = await request(app)
+      .post(`/api/v1.0/projects/${projectId}/pages/${pageId}/panels`)
+      .set('Authorization', auth)
+      .send({ prompt: 'Hero enters', dialogue: 'I am here!' });
+    expect(panelRes.status).toBe(201);
+    const panelId = panelRes.body.panel.id as string;
+    expect(panelRes.body.panel.dialogue).toBe('I am here!');
+
+    // Update the panel
+    const updated = await request(app)
+      .patch(`/api/v1.0/projects/${projectId}/pages/${pageId}/panels/${panelId}`)
+      .set('Authorization', auth)
+      .send({ prompt: 'Hero poses', dialogue: 'New line' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.panel.prompt).toBe('Hero poses');
+
+    // Get page with panels
+    const pageGet = await request(app)
+      .get(`/api/v1.0/projects/${projectId}/pages/${pageId}`)
+      .set('Authorization', auth);
+    expect(pageGet.status).toBe(200);
+    expect(pageGet.body.panels).toHaveLength(1);
+
+    // List pages
+    const pages = await request(app)
+      .get(`/api/v1.0/projects/${projectId}/pages`)
+      .set('Authorization', auth);
+    expect(pages.status).toBe(200);
+    expect(pages.body.pages).toHaveLength(1);
+  });
 });
