@@ -123,6 +123,17 @@ export interface ProjectStore {
    */
   findPageById: (pageId: string) => import('./services/project-store.js').PageRecord | null;
   /**
+   * Updates a page drawing.
+   *
+   * @param pageId - Page id.
+   * @param drawingData - Drawing data URL.
+   * @returns The updated page or null.
+   */
+  updatePageDrawing: (
+    pageId: string,
+    drawingData: string | null
+  ) => import('./services/project-store.js').PageRecord | null;
+  /**
    * Creates a panel.
    *
    * @param input - Panel fields.

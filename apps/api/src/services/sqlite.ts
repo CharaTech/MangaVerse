@@ -54,6 +54,7 @@ export function openDatabase(filename: string): DatabaseSync {
       project_id TEXT NOT NULL,
       page_index INTEGER NOT NULL,
       title TEXT NOT NULL,
+      drawing_data TEXT,
       created_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id)
     );
@@ -75,6 +76,13 @@ export function openDatabase(filename: string): DatabaseSync {
   try {
     // Migrate existing panel tables to include dialogue
     database.exec("ALTER TABLE panels ADD COLUMN dialogue TEXT NOT NULL DEFAULT ''");
+  } catch {
+    // Column already exists
+  }
+  // Add drawing_data column for existing databases
+  try {
+    // Migrate existing page tables to include drawing data
+    database.exec('ALTER TABLE pages ADD COLUMN drawing_data TEXT');
   } catch {
     // Column already exists
   }

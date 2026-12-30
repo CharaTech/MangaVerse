@@ -48,6 +48,8 @@ export interface StudioPage {
   pageIndex: number;
   /** Page title. */
   title: string;
+  /** Drawing data URL. */
+  drawingData?: string | null;
   /** ISO creation timestamp. */
   createdAt: string;
 }
@@ -201,6 +203,13 @@ interface ProjectsState {
    * @param panelId - Panel id.
    */
   deletePanel: (token: string | null, panelId: string) => Promise<void>;
+  /**
+   * Saves drawing data for the active page.
+   *
+   * @param token - Access token.
+   * @param drawingData - Drawing data URL.
+   */
+  saveDrawing: (token: string | null, drawingData: string | null) => Promise<void>;
   /** Clears local state. */
   clear: () => void;
 }
@@ -461,7 +470,10 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
       { headers: { authorization: `Bearer ${token}` } }
     );
     // Update local state
-    set({ panels: response.panels });
+    set((state) => ({
+      panels: response.panels,
+      pages: state.pages.map((page) => (page.id === response.page.id ? response.page : page)),
+    }));
   },
 
   createPanel: async (token, input) => {
@@ -559,6 +571,35 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     );
     // Update local state
     set((state) => ({ panels: state.panels.filter((panel) => panel.id !== panelId) }));
+  },
+
+  saveDrawing: async (token, drawingData) => {
+    const projectId = get().activeProjectId;
+    const pageId = get().activePageId;
+    if (!projectId || !pageId) {
+      return;
+    }
+    if (!token) {
+      // Save drawing locally
+      // Update local state
+      set((state) => ({
+        pages: state.pages.map((page) => (page.id === pageId ? { ...page, drawingData } : page)),
+      }));
+      return;
+    }
+    // Save drawing via API
+    const response = await apiRequest<{ page: StudioPage }>(
+      `/api/v1.0/projects/${projectId}/pages/${pageId}/drawing`,
+      {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ drawingData }),
+      }
+    );
+    // Update local state
+    set((state) => ({
+      pages: state.pages.map((page) => (page.id === response.page.id ? response.page : page)),
+    }));
   },
 
   clear: () => {

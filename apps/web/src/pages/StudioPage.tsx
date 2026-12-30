@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import type { ReactElement } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
 
 import { useProjectsStore } from '../stores/projects';
 import { useSessionStore } from '../stores/session';
 import { useStudioStore } from '../stores/studio';
+import type { StudioTool } from '../stores/studio';
 
 const PANEL_TEMPLATES: Array<{
   label: string;
@@ -35,6 +36,36 @@ const PANEL_TEMPLATES: Array<{
   },
 ];
 
+const TOOLS: Array<{ id: StudioTool; label: string }> = [
+  { id: 'select', label: 'Select' },
+  { id: 'pencil', label: 'Pencil' },
+  { id: 'brush', label: 'Brush' },
+  { id: 'eraser', label: 'Eraser' },
+  { id: 'line', label: 'Line' },
+  { id: 'rect', label: 'Rect' },
+  { id: 'ellipse', label: 'Ellipse' },
+  { id: 'bubble', label: 'Bubble' },
+];
+
+/**
+ * Gets canvas point from pointer event.
+ *
+ * @param event - Pointer event.
+ * @param canvas - Canvas element.
+ * @returns Point coordinates.
+ */
+function getPoint(
+  event: ReactPointerEvent<HTMLCanvasElement>,
+  canvas: HTMLCanvasElement
+): { x: number; y: number } {
+  // Compute point in canvas coordinates
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+    y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+  };
+}
+
 /**
  * Studio page: real manga creation workspace.
  *
@@ -45,6 +76,12 @@ export function StudioPage(): ReactElement {
   const user = useSessionStore((state) => state.user);
   const recordEvolution = useStudioStore((state) => state.recordEvolution);
   const evolutionCount = useStudioStore((state) => state.evolutionCycles);
+  const activeTool = useStudioStore((state) => state.activeTool);
+  const setActiveTool = useStudioStore((state) => state.setActiveTool);
+  const strokeColor = useStudioStore((state) => state.strokeColor);
+  const setStrokeColor = useStudioStore((state) => state.setStrokeColor);
+  const strokeSize = useStudioStore((state) => state.strokeSize);
+  const setStrokeSize = useStudioStore((state) => state.setStrokeSize);
 
   const projects = useProjectsStore((state) => state.projects);
   const activeProjectId = useProjectsStore((state) => state.activeProjectId);
@@ -62,6 +99,7 @@ export function StudioPage(): ReactElement {
   const createPanel = useProjectsStore((state) => state.createPanel);
   const updatePanel = useProjectsStore((state) => state.updatePanel);
   const deletePanel = useProjectsStore((state) => state.deletePanel);
+  const saveDrawing = useProjectsStore((state) => state.saveDrawing);
   const clearProjects = useProjectsStore((state) => state.clear);
 
   const [title, setTitle] = useState('');
@@ -70,6 +108,13 @@ export function StudioPage(): ReactElement {
   const [prompt, setPrompt] = useState('');
   const [dialogue, setDialogue] = useState('');
   const [zoom, setZoom] = useState(100);
+  const [undoStack, setUndoStack] = useState<string[]>([]);
+  const [redoStack, setRedoStack] = useState<string[]>([]);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const snapshotRef = useRef<ImageData | null>(null);
 
   useEffect(() => {
     if (token) {
@@ -82,6 +127,7 @@ export function StudioPage(): ReactElement {
   }, [token, loadProjects, clearProjects]);
 
   const activeProject = projects.find((project) => project.id === activeProjectId) ?? null;
+  const activePage = pages.find((page) => page.id === activePageId) ?? null;
   const selectedPanel = panels.find((panel) => panel.id === selectedPanelId) ?? null;
 
   useEffect(() => {
@@ -90,6 +136,250 @@ export function StudioPage(): ReactElement {
     // Sync dialogue field
     setDialogue(selectedPanel?.dialogue ?? '');
   }, [selectedPanel?.id]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    // Perform action
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    // Reset canvas
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#ffffff';
+    // Perform action
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const drawingData = activePage?.drawingData;
+    if (drawingData) {
+      // Load saved drawing
+      const image = new Image();
+      image.onload = () => {
+        // Draw saved image
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      };
+      image.src = drawingData;
+    }
+    // Reset history for page switch
+    setUndoStack([]);
+    // Draw/update canvas
+    setRedoStack([]);
+  }, [activePage?.id, activePage?.drawingData]);
+
+  /**
+   * Pushes undo snapshot.
+   */
+  const pushUndo = (): void => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    // Save current canvas state
+    setUndoStack((stack) => [...stack.slice(-20), canvas.toDataURL('image/png')]);
+    // Draw/update canvas
+    setRedoStack([]);
+  };
+
+  /**
+   * Handles undo.
+   */
+  const handleUndo = (): void => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context || undoStack.length === 0) {
+      return;
+    }
+    const previous = undoStack[undoStack.length - 1];
+    if (!previous) {
+      return;
+    }
+    // Save current to redo
+    setRedoStack((stack) => [...stack, canvas.toDataURL('image/png')]);
+    // Draw/update canvas
+    setUndoStack((stack) => stack.slice(0, -1));
+    // Restore previous
+    const image = new Image();
+    image.onload = () => {
+      // Restore canvas
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      // Draw/update canvas
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    };
+    image.src = previous;
+  };
+
+  /**
+   * Handles redo.
+   */
+  const handleRedo = (): void => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context || redoStack.length === 0) {
+      return;
+    }
+    const next = redoStack[redoStack.length - 1];
+    if (!next) {
+      return;
+    }
+    // Save current to undo
+    setUndoStack((stack) => [...stack, canvas.toDataURL('image/png')]);
+    // Draw/update canvas
+    setRedoStack((stack) => stack.slice(0, -1));
+    // Restore next
+    const image = new Image();
+    image.onload = () => {
+      // Restore canvas
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      // Draw/update canvas
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    };
+    image.src = next;
+  };
+
+  /**
+   * Handles pointer down on canvas.
+   *
+   * @param event - Pointer event.
+   */
+  const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context || activeTool === 'select') {
+      return;
+    }
+    // Start drawing
+    pushUndo();
+    drawingRef.current = true;
+    // Perform action
+    const point = getPoint(event, canvas);
+    startRef.current = point;
+    snapshotRef.current = context.getImageData(0, 0, canvas.width, canvas.height);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.strokeStyle = strokeColor;
+    context.fillStyle = strokeColor;
+    context.lineWidth = activeTool === 'brush' ? strokeSize * 2 : strokeSize;
+    context.globalCompositeOperation = activeTool === 'eraser' ? 'destination-out' : 'source-over';
+    if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
+      // Begin stroke
+      context.beginPath();
+      // Draw/update canvas
+      context.moveTo(point.x, point.y);
+    }
+    if (activeTool === 'bubble') {
+      // Draw speech bubble
+      context.globalCompositeOperation = 'source-over';
+      context.strokeStyle = '#111111';
+      context.lineWidth = 2;
+      context.fillStyle = '#ffffff';
+      const width = 180;
+      const height = 80;
+      // Draw/update canvas
+      context.beginPath();
+      // Perform action
+      context.rect(point.x, point.y, width, height);
+      // Draw/update canvas
+      context.fill();
+      // Draw/update canvas
+      context.stroke();
+      context.fillStyle = '#111111';
+      context.font = '16px sans-serif';
+      // Draw bubble text
+      context.fillText(dialogue || 'Dialogue...', point.x + 10, point.y + 35);
+      drawingRef.current = false;
+      // Persist bubble drawing
+      const drawingDataUrl = canvas.toDataURL('image/png');
+      // Save drawing
+      void saveDrawing(token, drawingDataUrl);
+      // Record evolution
+      recordEvolution();
+      // Persist signal
+      void recordSignal(token, { kind: 'draw', note: 'Added speech bubble' });
+    }
+  };
+
+  /**
+   * Handles pointer move on canvas.
+   *
+   * @param event - Pointer event.
+   */
+  const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context || !drawingRef.current || !startRef.current) {
+      return;
+    }
+    // Perform action
+    const point = getPoint(event, canvas);
+    if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
+      // Continue stroke
+      context.lineTo(point.x, point.y);
+      // Draw/update canvas
+      context.stroke();
+      return;
+    }
+    if (snapshotRef.current) {
+      // Restore snapshot for shape preview
+      context.putImageData(snapshotRef.current, 0, 0);
+    }
+    context.globalCompositeOperation = 'source-over';
+    context.strokeStyle = strokeColor;
+    context.lineWidth = strokeSize;
+    const start = startRef.current;
+    if (activeTool === 'line') {
+      // Draw line preview
+      context.beginPath();
+      // Draw/update canvas
+      context.moveTo(start.x, start.y);
+      // Draw/update canvas
+      context.lineTo(point.x, point.y);
+      // Draw/update canvas
+      context.stroke();
+    }
+    if (activeTool === 'rect') {
+      // Draw rect preview
+      context.strokeRect(start.x, start.y, point.x - start.x, point.y - start.y);
+    }
+    if (activeTool === 'ellipse') {
+      // Draw ellipse preview
+      context.beginPath();
+      // Draw/update canvas
+      context.ellipse(
+        start.x + (point.x - start.x) / 2,
+        start.y + (point.y - start.y) / 2,
+        Math.abs((point.x - start.x) / 2),
+        Math.abs((point.y - start.y) / 2),
+        0,
+        0,
+        Math.PI * 2
+      );
+      // Draw/update canvas
+      context.stroke();
+    }
+  };
+
+  /**
+   * Handles pointer up on canvas.
+   */
+  const handlePointerUp = async (): Promise<void> => {
+    const canvas = canvasRef.current;
+    if (!canvas || !drawingRef.current) {
+      return;
+    }
+    drawingRef.current = false;
+    startRef.current = null;
+    snapshotRef.current = null;
+    // Persist drawing
+    const drawingDataUrl = canvas.toDataURL('image/png');
+    // Save drawing
+    await saveDrawing(token, drawingDataUrl);
+    // Record evolution
+    recordEvolution();
+    // Persist signal
+    await recordSignal(token, { kind: 'draw', note: `Used ${activeTool} tool` });
+  };
 
   /**
    * Creates a project.
@@ -203,7 +493,7 @@ export function StudioPage(): ReactElement {
 
   return (
     <main className="min-h-[calc(100vh-140px)] px-4 py-6">
-      <div className="max-w-[1600px] mx-auto grid lg:grid-cols-[280px_1fr_320px] gap-4">
+      <div className="max-w-[1700px] mx-auto grid lg:grid-cols-[260px_1fr_320px] gap-4">
         <aside className="bg-brand-surface border border-white/10 rounded-xl p-4 space-y-4">
           <div>
             <p className="text-xs text-primary tracking-[0.2em] uppercase">Projects</p>
@@ -233,16 +523,14 @@ export function StudioPage(): ReactElement {
               Add
             </button>
           </div>
-          <div className="space-y-2 max-h-48 overflow-auto">
+          <div className="space-y-2 max-h-40 overflow-auto">
             {projects.map((project) => (
               <button
                 key={project.id}
                 type="button"
                 onClick={() => {
-                  if (token) {
-                    // Select a project
-                    void selectProject(token, project.id);
-                  }
+                  // Select a project
+                  void selectProject(token, project.id);
                 }}
                 className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${activeProjectId === project.id ? 'border-primary/40 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
               >
@@ -276,18 +564,16 @@ export function StudioPage(): ReactElement {
                 +
               </button>
             </div>
-            <div className="space-y-2 max-h-48 overflow-auto">
+            <div className="space-y-2 max-h-40 overflow-auto">
               {pages.map((page) => (
                 <button
                   key={page.id}
                   type="button"
                   onClick={() => {
-                    if (token) {
-                      // Select a page
-                      void selectPage(token, page.id);
-                      // Clear panel selection
-                      setSelectedPanelId(null);
-                    }
+                    // Select a page
+                    void selectPage(token, page.id);
+                    // Clear panel selection
+                    setSelectedPanelId(null);
                   }}
                   className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${activePageId === page.id ? 'border-secondary/40 bg-secondary/10 text-white' : 'border-white/10 text-gray-300'}`}
                 >
@@ -297,6 +583,75 @@ export function StudioPage(): ReactElement {
               {activeProjectId && pages.length === 0 && (
                 <p className="text-xs text-gray-500">No pages yet.</p>
               )}
+            </div>
+          </div>
+
+          <div className="border-t border-white/10 pt-4">
+            <p className="text-xs text-primary tracking-[0.2em] uppercase mb-2">Tools</p>
+            <div className="grid grid-cols-2 gap-2">
+              {TOOLS.map((tool) => (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => {
+                    // Set active tool
+                    setActiveTool(tool.id);
+                  }}
+                  className={`px-2 py-2 rounded-lg border text-xs ${activeTool === tool.id ? 'border-primary/50 bg-primary/10 text-white' : 'border-white/10 text-gray-300'}`}
+                >
+                  {tool.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 space-y-2">
+              <label className="block text-xs text-gray-400">
+                Color
+                <input
+                  type="color"
+                  value={strokeColor}
+                  onChange={(event) => {
+                    // Update color
+                    setStrokeColor(event.target.value);
+                  }}
+                  className="mt-1 w-full h-8 rounded"
+                />
+              </label>
+              <label className="block text-xs text-gray-400">
+                Size: {strokeSize}px
+                <input
+                  type="range"
+                  min={1}
+                  max={24}
+                  value={strokeSize}
+                  onChange={(event) => {
+                    // Update size
+                    setStrokeSize(Number(event.target.value));
+                  }}
+                  className="w-full"
+                />
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Undo
+                    handleUndo();
+                  }}
+                  className="flex-1 px-2 py-2 rounded-lg border border-white/10 text-xs"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Redo
+                    handleRedo();
+                  }}
+                  className="flex-1 px-2 py-2 rounded-lg border border-white/10 text-xs"
+                >
+                  Redo
+                </button>
+              </div>
             </div>
           </div>
         </aside>
@@ -351,13 +706,33 @@ export function StudioPage(): ReactElement {
                 {template.label}
               </button>
             ))}
+            <span className="text-xs text-gray-500 self-center ml-2">
+              Tool: <span className="text-white">{activeTool}</span>
+            </span>
           </div>
 
           <div className="overflow-auto rounded-xl bg-black/20 border border-white/10 p-4 flex justify-center">
             <div
-              className="relative bg-[#f7f2e8] text-black rounded-sm shadow-2xl"
+              className="relative bg-white rounded-sm shadow-2xl"
               style={{ width: `${(720 * zoom) / 100}px`, height: `${(1020 * zoom) / 100}px` }}
             >
+              <canvas
+                ref={canvasRef}
+                width={720}
+                height={1020}
+                className="absolute inset-0 w-full h-full"
+                style={{ pointerEvents: activeTool === 'select' ? 'none' : 'auto' }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={() => {
+                  // Finish drawing
+                  void handlePointerUp();
+                }}
+                onPointerLeave={() => {
+                  // Finish drawing
+                  void handlePointerUp();
+                }}
+              />
               {panels.map((panel) => (
                 <button
                   key={panel.id}
@@ -366,34 +741,32 @@ export function StudioPage(): ReactElement {
                     // Select panel
                     setSelectedPanelId(panel.id);
                   }}
-                  className={`absolute border-2 ${selectedPanelId === panel.id ? 'border-primary bg-primary/10' : 'border-black bg-white/60'} rounded-sm p-2 text-left overflow-hidden`}
+                  className={`absolute border-2 ${selectedPanelId === panel.id ? 'border-primary bg-primary/5' : 'border-black/80 bg-transparent'} rounded-sm p-2 text-left overflow-hidden`}
                   style={{
                     left: `${panel.x}%`,
                     top: `${panel.y}%`,
                     width: `${panel.width}%`,
                     height: `${panel.height}%`,
+                    pointerEvents: activeTool === 'select' ? 'auto' : 'none',
                   }}
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-700">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-700 bg-white/70 inline-block px-1">
                     Panel {panel.order + 1}
                   </p>
-                  <p className="text-[11px] mt-1 line-clamp-3 text-gray-800">
-                    {panel.prompt || 'Empty panel'}
-                  </p>
+                  {panel.prompt && (
+                    <p className="text-[11px] mt-1 line-clamp-3 text-gray-800 bg-white/60">
+                      {panel.prompt}
+                    </p>
+                  )}
                   {panel.dialogue && (
-                    <p className="text-[10px] mt-2 italic text-gray-600 line-clamp-2">
+                    <p className="text-[10px] mt-2 italic text-gray-700 line-clamp-2 bg-white/70">
                       “{panel.dialogue}”
                     </p>
                   )}
                 </button>
               ))}
-              {activePageId && panels.length === 0 && (
-                <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm">
-                  Add a panel or choose a template
-                </div>
-              )}
               {!activePageId && (
-                <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm">
+                <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm pointer-events-none">
                   Create/select a page to start drawing your story
                 </div>
               )}
@@ -420,7 +793,7 @@ export function StudioPage(): ReactElement {
                 />
               </label>
               <label className="block">
-                <span className="text-xs text-gray-400">Dialogue</span>
+                <span className="text-xs text-gray-400">Dialogue / bubble text</span>
                 <textarea
                   value={dialogue}
                   onChange={(event) => {
@@ -485,8 +858,8 @@ export function StudioPage(): ReactElement {
 
           <div className="border-t border-white/10 pt-4">
             <p className="text-xs text-gray-500">
-              Manga workflow: projects, pages, panel layout templates, prompt/dialogue editing, and
-              evolution tracking. AI/blockchain actions remain adapter-backed.
+              Tools: pencil/brush/eraser, line/rect/ellipse stencils, bubble stamp, undo/redo, panel
+              templates, prompt/dialogue editing. AI/blockchain remain adapter-backed.
             </p>
           </div>
         </aside>

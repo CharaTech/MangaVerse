@@ -38,6 +38,7 @@ interface PageRow {
   project_id: string;
   page_index: number;
   title: string;
+  drawing_data: string | null;
   created_at: string;
 }
 
@@ -67,6 +68,7 @@ function mapPage(row: PageRow): PageRecord {
     projectId: row.project_id,
     pageIndex: Number(row.page_index),
     title: row.title,
+    drawingData: row.drawing_data ?? null,
     createdAt: row.created_at,
   };
 }
@@ -352,14 +354,15 @@ export class SqliteProjectStore {
       projectId: input.projectId,
       pageIndex: Number(countRow.count ?? 0),
       title: input.title.trim(),
+      drawingData: null,
       createdAt: new Date().toISOString(),
     };
     // Insert the page row
     this.database
       .prepare(
-        'INSERT INTO pages (id, project_id, page_index, title, created_at) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO pages (id, project_id, page_index, title, drawing_data, created_at) VALUES (?, ?, ?, ?, ?, ?)'
       )
-      .run(page.id, page.projectId, page.pageIndex, page.title, page.createdAt);
+      .run(page.id, page.projectId, page.pageIndex, page.title, page.drawingData, page.createdAt);
     return page;
   }
 
@@ -373,7 +376,7 @@ export class SqliteProjectStore {
     // Query pages ordered by index
     const rows = this.database
       .prepare(
-        'SELECT id, project_id, page_index, title, created_at FROM pages WHERE project_id = ? ORDER BY page_index ASC'
+        'SELECT id, project_id, page_index, title, drawing_data, created_at FROM pages WHERE project_id = ? ORDER BY page_index ASC'
       )
       .all(projectId) as unknown as PageRow[];
     return rows.map(mapPage);
@@ -388,9 +391,31 @@ export class SqliteProjectStore {
   findPageById(pageId: string): PageRecord | null {
     // Query the page row
     const row = this.database
-      .prepare('SELECT id, project_id, page_index, title, created_at FROM pages WHERE id = ?')
+      .prepare(
+        'SELECT id, project_id, page_index, title, drawing_data, created_at FROM pages WHERE id = ?'
+      )
       .get(pageId) as unknown as PageRow | undefined;
     return row ? mapPage(row) : null;
+  }
+
+  /**
+   * Updates a page drawing.
+   *
+   * @param pageId - Page id.
+   * @param drawingData - Drawing data URL.
+   * @returns Updated page or null.
+   */
+  updatePageDrawing(pageId: string, drawingData: string | null): PageRecord | null {
+    // Resolve page
+    const page = this.findPageById(pageId);
+    if (!page) {
+      return null;
+    }
+    // Persist drawing data
+    this.database
+      .prepare('UPDATE pages SET drawing_data = ? WHERE id = ?')
+      .run(drawingData, pageId);
+    return this.findPageById(pageId);
   }
 
   /**

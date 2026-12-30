@@ -162,6 +162,42 @@ export function createProjectsRouter(config: ApiConfig, projects: ProjectStore):
     response.status(201).json({ page });
   });
 
+  // Update a page drawing
+  router.patch(
+    '/:projectId/pages/:pageId/drawing',
+    (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Validate payload
+      const parsed = z.object({ drawingData: z.string().nullable() }).safeParse(request.body);
+      if (!parsed.success) {
+        throw badRequest('Invalid drawing payload.');
+      }
+      // Resolve and authorize the project/page
+      const projectId = String(request.params['projectId'] ?? '');
+      // Perform action
+      const project = projects.findById(projectId);
+      if (!project || project.ownerId !== ownerId) {
+        throw badRequest('Project not found.');
+      }
+      // Perform action
+      const pageId = String(request.params['pageId'] ?? '');
+      // Perform action
+      const page = projects.findPageById(pageId);
+      if (!page || page.projectId !== project.id) {
+        throw badRequest('Page not found.');
+      }
+      // Update drawing data
+      const updated = projects.updatePageDrawing(page.id, parsed.data.drawingData);
+      // Record evolution signal
+      projects.addSignal({ projectId: project.id, kind: 'draw', note: 'Updated page drawing' });
+      // Return updated page
+      response.json({ page: updated });
+    }
+  );
+
   // Get a page with panels
   router.get('/:projectId/pages/:pageId', (request: AuthenticatedRequest, response: Response) => {
     const ownerId = request.auth?.sub;

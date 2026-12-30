@@ -53,6 +53,8 @@ export interface PageRecord {
   pageIndex: number;
   /** Page title. */
   title: string;
+  /** Serialized drawing data (data URL). */
+  drawingData: string | null;
   /** ISO creation timestamp. */
   createdAt: string;
 }
@@ -263,6 +265,7 @@ export class InMemoryProjectStore {
       projectId: input.projectId,
       pageIndex: pages.length,
       title: input.title.trim(),
+      drawingData: null,
       createdAt: new Date().toISOString(),
     };
     // Store the page
@@ -284,6 +287,33 @@ export class InMemoryProjectStore {
     // Return pages in index order
     const pages = this.pagesByProjectId.get(projectId) ?? [];
     return [...pages].sort((left, right) => left.pageIndex - right.pageIndex);
+  }
+
+  /**
+   * Updates a page drawing.
+   *
+   * @param pageId - Page id.
+   * @param drawingData - Drawing data URL.
+   * @returns Updated page or null.
+   */
+  updatePageDrawing(pageId: string, drawingData: string | null): PageRecord | null {
+    // Find the page
+    for (const [projectId, pages] of this.pagesByProjectId.entries()) {
+      const index = pages.findIndex((candidate) => candidate.id === pageId);
+      if (index >= 0) {
+        const current = pages[index];
+        if (!current) {
+          return null;
+        }
+        // Update drawing data
+        const updated: PageRecord = { ...current, drawingData };
+        pages[index] = updated;
+        // Perform action
+        this.pagesByProjectId.set(projectId, pages);
+        return updated;
+      }
+    }
+    return null;
   }
 
   /**
