@@ -193,6 +193,8 @@ export function StudioPage(): ReactElement {
   const [motionDuration, setMotionDuration] = useState(2);
   const [motionPlaying, setMotionPlaying] = useState(false);
   const [motionFrame, setMotionFrame] = useState(0);
+  const [motionTransition, setMotionTransition] = useState<'cut' | 'fade' | 'slide'>('cut');
+  const [motionCamera, setMotionCamera] = useState<'static' | 'zoom-in' | 'pan-right'>('static');
 
   useEffect(() => {
     if (token) {
@@ -529,6 +531,8 @@ export function StudioPage(): ReactElement {
       title: activeProject.title,
       fps: motionFps,
       frameDurationSeconds: motionDuration,
+      transition: motionTransition,
+      camera: motionCamera,
       pages: pages.map((page) => ({ id: page.id, title: page.title, pageIndex: page.pageIndex })),
     };
     // Download manifest
@@ -1568,6 +1572,32 @@ export function StudioPage(): ReactElement {
                     Reset
                   </button>
                 </div>
+                <SelectField
+                  label="Transition"
+                  value={motionTransition}
+                  options={[
+                    { value: 'cut', label: 'Cut' },
+                    { value: 'fade', label: 'Fade' },
+                    { value: 'slide', label: 'Slide' },
+                  ]}
+                  onChange={(value) => {
+                    // Update transition
+                    setMotionTransition(value as 'cut' | 'fade' | 'slide');
+                  }}
+                />
+                <SelectField
+                  label="Camera"
+                  value={motionCamera}
+                  options={[
+                    { value: 'static', label: 'Static' },
+                    { value: 'zoom-in', label: 'Zoom in' },
+                    { value: 'pan-right', label: 'Pan right' },
+                  ]}
+                  onChange={(value) => {
+                    // Update camera
+                    setMotionCamera(value as 'static' | 'zoom-in' | 'pan-right');
+                  }}
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -1579,6 +1609,8 @@ export function StudioPage(): ReactElement {
                       title: activeProject?.title ?? '',
                       fps: motionFps,
                       frameDurationSeconds: motionDuration,
+                      transition: motionTransition,
+                      camera: motionCamera,
                       pages: pages.map((page) => ({
                         id: page.id,
                         title: page.title,
