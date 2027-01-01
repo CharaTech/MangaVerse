@@ -14,7 +14,7 @@ export interface AnchorRecord {
   /** Hash. */
   hash: string;
   /** Status. */
-  status: 'not_configured' | 'pending' | 'anchored' | 'failed';
+  status: 'not_configured' | 'pending' | 'anchored' | 'verified' | 'failed';
   /** Tx id. */
   txId: string | null;
   /** Error. */

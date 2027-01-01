@@ -610,6 +610,24 @@ export function StudioPage(): ReactElement {
   };
 
   /**
+   * Verifies an anchor on-chain.
+   *
+   * @param anchorId - Anchor id.
+   */
+  const handleVerifyAnchor = async (anchorId: string): Promise<void> => {
+    if (!token) {
+      return;
+    }
+    // Verify anchor
+    await fetch(`/api/v1.0/blockchain/anchors/${anchorId}/verify`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    // Reload anchors
+    await handleLoadAnchors();
+  };
+
+  /**
    * Confirms an anchor with a wallet-submitted tx id.
    *
    * @param anchorId - Anchor id.
@@ -2674,6 +2692,18 @@ export function StudioPage(): ReactElement {
                   </p>
                   {anchor.txId && <p className="break-all">tx: {anchor.txId}</p>}
                   {anchor.error && <p className="text-red-300">{anchor.error}</p>}
+                  {anchor.txId && anchor.status !== 'verified' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Verify anchor
+                        void handleVerifyAnchor(anchor.id);
+                      }}
+                      className="px-2 py-1 rounded border border-white/10 text-[10px]"
+                    >
+                      Verify on-chain
+                    </button>
+                  )}
                   {anchor.status !== 'anchored' && (
                     <div className="flex gap-1">
                       <input

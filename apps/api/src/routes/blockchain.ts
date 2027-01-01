@@ -148,5 +148,129 @@ export function createBlockchainRouter(
     response.json({ anchor: updated });
   });
 
+  // Verify anchor on-chain (config-gated, no fake verification)
+  router.post(
+    '/anchors/:anchorId/verify',
+    async (request: AuthenticatedRequest, response: Response) => {
+      const ownerId = request.auth?.sub;
+      if (!ownerId) {
+        throw unauthorized('Missing authenticated identity.');
+      }
+      // Resolve anchor id
+      const anchorId = String(request.params['anchorId'] ?? '');
+      // Load anchor record
+      const anchor = anchors.findById(anchorId);
+      if (!anchor || anchor.ownerId !== ownerId) {
+        throw badRequest('Anchor not found.');
+      }
+      if (!anchor.txId) {
+        throw badRequest('Anchor has no transaction id to verify.');
+      }
+
+      if (anchor.chain === 'algorand') {
+        if (!config.algorandAlgodUrl) {
+          // Mark as not configured
+          // Persist not-configured status
+          const updated = anchors.update(anchor.id, {
+            status: 'not_configured',
+            error: 'Algorand algod not configured for verification.',
+          });
+          // Return verification result
+          response.json({ anchor: updated, verified: false });
+          return;
+        }
+        // Query Algorand algod
+        // Build algod pending tx URL
+        const url = `${config.algorandAlgodUrl.replace(/\/$/, '')}/v2/transactions/pending/${encodeURIComponent(anchor.txId)}`;
+        // Fetch pending tx
+        const algodResponse = await fetch(url, {
+          headers: config.algorandAlgodToken
+            ? { 'X-Algo-API-Token': config.algorandAlgodToken }
+            : {},
+          signal: AbortSignal.timeout(15000),
+        });
+        if (algodResponse.ok) {
+          // Confirm verified pending/confirmed tx
+          // Persist verified status
+          const updated = anchors.update(anchor.id, { status: 'verified', error: null });
+          // Update project provenance
+          // Persist project provenance
+          projects.update(anchor.projectId, {
+            provenanceStatus: 'anchored',
+            contentHash: anchor.hash,
+          });
+          // Return verification result
+          response.json({ anchor: updated, verified: true, source: 'algod-pending' });
+          return;
+        }
+        // Mark failed verification
+        // Persist failed status
+        const updated = anchors.update(anchor.id, {
+          status: 'failed',
+          error: `Algorand tx not found via algod pending lookup (${algodResponse.status}). Configure indexer for confirmed-tx verification.`,
+        });
+        // Return verification result
+        response.json({ anchor: updated, verified: false });
+        return;
+      }
+
+      // Hedera verification
+      if (!config.hederaMirrorUrl) {
+        // Mark as not configured
+        // Persist not-configured status
+        const updated = anchors.update(anchor.id, {
+          status: 'not_configured',
+          error: 'Hedera mirror URL not configured for verification.',
+        });
+        // Return verification result
+        response.json({ anchor: updated, verified: false });
+        return;
+      }
+      // Query Hedera mirror node
+      // Build mirror URL
+      const mirrorUrl = `${config.hederaMirrorUrl.replace(/\/$/, '')}/api/v1/transactions/${encodeURIComponent(anchor.txId)}`;
+      // Fetch mirror transaction
+      const mirrorResponse = await fetch(mirrorUrl, { signal: AbortSignal.timeout(15000) });
+      if (mirrorResponse.ok) {
+        // Parse mirror response
+        const payload = (await mirrorResponse.json()) as {
+          transactions?: Array<{ result?: string }>;
+        };
+        const txResult = payload.transactions?.[0]?.result;
+        if (txResult === 'SUCCESS') {
+          // Mark verified
+          // Persist verified status
+          const updated = anchors.update(anchor.id, { status: 'verified', error: null });
+          // Update project provenance
+          // Persist project provenance
+          projects.update(anchor.projectId, {
+            provenanceStatus: 'anchored',
+            contentHash: anchor.hash,
+          });
+          // Return verification result
+          response.json({ anchor: updated, verified: true, result: txResult });
+          return;
+        }
+        // Mark failed verification
+        // Persist failed status
+        const updated = anchors.update(anchor.id, {
+          status: 'failed',
+          error: `Hedera transaction result: ${txResult ?? 'unknown'}`,
+        });
+        // Return verification result
+        response.json({ anchor: updated, verified: false, result: txResult ?? null });
+        return;
+      }
+      // Mark failed verification
+      // Persist failed status
+      const updated = anchors.update(anchor.id, {
+        status: 'failed',
+        error: `Hedera verification failed (${mirrorResponse.status}).`,
+      });
+      // Return verification result
+      response.json({ anchor: updated, verified: false });
+    }
+  );
+
   return router;
 }

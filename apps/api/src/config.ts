@@ -43,6 +43,8 @@ export interface ApiConfig {
   algorandAlgodToken: string | null;
   /** Hedera network/mirror config (optional). */
   hederaNetwork: string | null;
+  /** Hedera mirror node URL (optional). */
+  hederaMirrorUrl: string | null;
 }
 
 /**
@@ -91,6 +93,8 @@ export function loadConfig(): ApiConfig {
   const algorandAlgodToken = process.env['ALGORAND_ALGOD_TOKEN'] ?? null;
   // Resolve optional Hedera network
   const hederaNetwork = process.env['HEDERA_NETWORK'] ?? null;
+  // Resolve optional Hedera mirror URL
+  const hederaMirrorUrl = process.env['HEDERA_MIRROR_URL'] ?? null;
 
   return {
     port,
@@ -113,5 +117,6 @@ export function loadConfig(): ApiConfig {
     algorandAlgodUrl,
     algorandAlgodToken,
     hederaNetwork,
+    hederaMirrorUrl,
   };
 }
